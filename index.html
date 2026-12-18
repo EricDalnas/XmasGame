@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>Xmas Knockout!!</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage"><canvas id="screen" width="256" height="224"></canvas></div>
+
+  <div id="pad-left" class="pad">
+    <button class="btn up" data-act="up"><span>&#9650;</span><small>HEAD</small></button>
+    <button class="btn left" data-act="left"><span>&#9664;</span><small>DODGE</small></button>
+    <button class="btn right" data-act="right"><span>&#9654;</span><small>DODGE</small></button>
+    <button class="btn down" data-act="down"><span>&#9660;</span><small>BLOCK</small></button>
+  </div>
+
+  <div id="pad-right" class="pad">
+    <button class="btn small" data-act="pause">II</button>
+    <button class="btn star" data-act="star"><span>&#9733;</span><small>STAR</small></button>
+    <button class="btn pl" data-act="punchL"><span>L</span><small>PUNCH</small></button>
+    <button class="btn pr" data-act="punchR"><span>R</span><small>PUNCH</small></button>
+  </div>
+</div>
+
+<script src="js/characters.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/ring.js"></script>
+<script src="assets/sprites/sprites.js"></script>
+<script src="js/fighters.js"></script>
+<script src="js/opponent.js"></script>
+<script src="js/fight.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
