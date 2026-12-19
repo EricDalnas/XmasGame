@@ -1,9 +1,15 @@
 # Xmas Knockout!!
 
+**[Play the game here](https://ericdalnas.github.io/XmasGame/)**
+
 A Punch-Out style boxing game in plain HTML5 canvas + JavaScript (no build step, no dependencies).
 Pick one of the characters, fight the rest in order. **No continues** - lose once and it's back to the title.
 
 ## Play
+
+Play online in your browser (desktop or phone): **[https://ericdalnas.github.io/XmasGame/](https://ericdalnas.github.io/XmasGame/)**
+
+Or run locally:
 
 ```
 python tools/serve.py
