@@ -55,7 +55,7 @@ window.XG_CONFIG = {
      loseQuote:    said on the result screen when you beat him. */
   fighters: {
     eric: {
-      name: 'ERIC', nickname: 'King Eric',
+      name: 'ERIC', nickname: 'KING ERIC',
       hometown: 'WEST GREENWICH, RI', height: "5'9\"", weight: '195 LBS', age: '49', record: '24-3',
       introQuote: 'I KEEP IT SIMPLE: DODGE, PUNCH, REPEAT.',
       winQuote: 'STILL GOT IT. MERRY CHRISTMAS LOSER!',
@@ -66,7 +66,7 @@ window.XG_CONFIG = {
       loseQuote: 'IT TOOK YOU LONG ENOUGH'
     },
     jeff: {
-      name: 'JEFF', nickname: 'Joe Cool',
+      name: 'JEFF', nickname: 'JOE COOL',
       hometown: 'COVENTRY, RI', height: "5'8\"", weight: '155 LBS', age: '40', record: '21-5',
       introQuote: 'DO YOU REALLY THINK YOU HAVE A SHOT?',
       winQuote: 'I WIN. AGAIN.',
