@@ -9,12 +9,15 @@
     else { XG.rect(c, x, y, 26 * scale, 26 * scale, '#555'); }
   }
 
-  function framedFace(c, id, kind, x, y, scale, border) {
-    const im = XG.assets.faces[id] && XG.assets.faces[id][kind];
+  // state (optional): 'clean' | 'bruised' | 'battered' picks the beat-up portrait sprite.
+  function framedFace(c, id, kind, x, y, scale, border, state) {
+    const beatUp = kind === 'portrait' && state && state !== 'clean' ? XG.portraitFor(id, state) : null;
+    const im = beatUp || (XG.assets.faces[id] && XG.assets.faces[id][kind]);
     const w = (im ? im.width : 26) * scale, h = (im ? im.height : 26) * scale;
     XG.rect(c, x - 3, y - 3, w + 6, h + 6, border || '#fff');
     XG.rect(c, x - 2, y - 2, w + 4, h + 4, '#000');
-    face(c, id, kind, x, y, scale);
+    if (beatUp) { c.imageSmoothingEnabled = false; c.drawImage(beatUp, x, y, w, h); }
+    else face(c, id, kind, x, y, scale);
   }
 
   function santaHat(c, x, y, w) {
@@ -22,6 +25,13 @@
     XG.rect(c, x + 2, y + 2, w - 4, 5, '#d62828');
     XG.rect(c, x + Math.round(w * 0.45), y - 2, Math.round(w * 0.4), 4, '#d62828');
     XG.disc(c, x + w - 4, y - 2, 3, '#f4f4f4');
+  }
+
+  // Draw centred/aligned text, dropping from `scale` to 1 if it is wider than maxW.
+  function fitText(c, str, x, y, color, scale, maxW, align, extra) {
+    let sc = scale || 1;
+    while (sc > 1 && XG.textWidth(String(str), sc) > maxW) sc--;
+    XG.text(c, str, x, y, color, Object.assign({ scale: sc, align: align || 'center', outline: '#000' }, extra || {}));
   }
 
   function blink(t, rate) { return Math.floor(t / (rate || 30)) % 2 === 0; }
@@ -57,6 +67,12 @@
     }
 
     fightEnded(win) {
+      // remember how beat up each fighter was, for the game over / champion screens
+      const f = this.fight;
+      if (f) {
+        const [pState, oState] = XG.fightPortraitStates(f);
+        this.lastFight = { playerId: f.player.ch.id, oppId: f.opp.ch.id, player: pState, opp: oState };
+      }
       if (win) {
         if (this.stage + 1 >= this.opps.length) { this.goto('champion'); XG.audio.music('xmas'); }
         else { this.stage++; this.goto('vs'); XG.audio.sfx('bell1'); }
@@ -93,9 +109,9 @@
       this.snowfall(c);
       XG.rect(c, 0, 196, 256, 28, '#e8f0ff'); XG.rect(c, 0, 196, 256, 2, '#fff');
       const bob = Math.round(Math.sin(this.t * 0.05) * 2);
-      XG.text(c, XG.TITLE[0], 128, 22 + bob, '#ff3030', { scale: 5, align: 'center', outline: '#000' });
-      XG.text(c, XG.TITLE[1], 128, 66 + bob, '#ffd23f', { scale: 4, align: 'center', outline: '#000' });
-      XG.text(c, 'CHRISTMAS FIGHT NIGHT', 128, 104, '#fff', { align: 'center', shadow: '#000' });
+      XG.text(c, XG.cfg('title.line1', 'XMAS'), 128, 22 + bob, '#ff3030', { scale: 5, align: 'center', outline: '#000' });
+      XG.text(c, XG.cfg('title.line2', 'KNOCKOUT!!'), 128, 66 + bob, '#ffd23f', { scale: 4, align: 'center', outline: '#000' });
+      XG.text(c, XG.cfg('title.subtitle', 'CHRISTMAS FIGHT NIGHT'), 128, 104, '#fff', { align: 'center', shadow: '#000' });
 
       const n = this.roster.length, sc = n <= 4 ? 2 : 1, w = 26 * sc, gap = n <= 4 ? 8 : 4;
       const x0 = Math.round((256 - (n * w + (n - 1) * gap)) / 2);
@@ -104,8 +120,8 @@
         framedFace(c, ch.id, 'mini', x0 + i * (w + gap), y, sc);
         santaHat(c, x0 + i * (w + gap) - 2, y - 11, w + 4);
       });
-      XG.text(c, 'NO CONTINUES!', 128, 186, '#ff5050', { align: 'center', outline: '#000' });
-      if (blink(this.t, 28)) XG.text(c, XG.isTouch ? 'TAP TO START' : 'PRESS ENTER', 128, 206, '#1a1a40', { scale: 2, align: 'center' });
+      XG.text(c, XG.cfg('title.tagline', 'NO CONTINUES!'), 128, 186, '#ff5050', { align: 'center', outline: '#000' });
+      if (blink(this.t, 28)) XG.text(c, XG.isTouch ? XG.cfg('title.touchPrompt', 'TAP TO START') : XG.cfg('title.prompt', 'PRESS ENTER'), 128, 206, '#1a1a40', { scale: 2, align: 'center' });
       XG.text(c, 'M: MUTE', 4, 214, '#8a8aa0');
     }
 
@@ -167,9 +183,10 @@
       XG.text(c, XG.isTouch ? 'TAP A FIGHTER. TAP AGAIN TO PICK.' : 'ARROWS: MOVE   ENTER: PICK', 128, 210, '#fff', { align: 'center', shadow: '#000' });
     }
 
-    // --------------------------------------------------------------------- vs
+    // ------------------------------------------------- vs (Tale of the Tape)
     update_vs() {
-      if (this.t > 20 && this.confirm()) {
+      // The short delay stops a held or double-tapped Enter from skipping the cutscene.
+      if (this.t > 30 && this.confirm()) {
         XG.audio.sfx('select');
         this.fight = new XG.Fight(this, this.player, this.opps[this.stage], this.stage, this.opps.length);
         this.goto('fight');
@@ -178,31 +195,96 @@
 
     draw_vs(c) {
       const opp = this.opps[this.stage], me = this.player;
-      XG.rect(c, 0, 0, 256, 224, '#0a0a1a');
-      for (let i = 0; i < 14; i++) XG.rect(c, i * 20 - (this.t % 20), 0, 8, 224, i % 2 ? '#14143a' : '#101030');
-      XG.text(c, 'FIGHT ' + (this.stage + 1) + ' OF ' + this.opps.length, 128, 10, '#fff', { scale: 2, align: 'center', outline: '#000' });
-      XG.text(c, 'YOU', 52, 34, '#4dff6a', { align: 'center' });
-      XG.text(c, 'OPPONENT', 204, 34, '#ff5050', { align: 'center' });
-      framedFace(c, me.id, 'portrait', 20, 46, 1, '#4dff6a');
-      framedFace(c, opp.id, 'portrait', 172, 46, 1, '#ff5050');
-      XG.text(c, 'VS', 128, 66 + Math.round(Math.sin(this.t * 0.2) * 2), '#ff3030', { scale: 3, align: 'center', outline: '#fff' });
-      XG.text(c, me.name, 52, 118, '#fff', { scale: 2, align: 'center', shadow: '#000' });
-      XG.text(c, opp.name, 204, 118, '#fff', { scale: 2, align: 'center', shadow: '#000' });
-      XG.text(c, '"' + me.nickname + '"', 52, 136, '#ffd23f', { align: 'center' });
-      XG.text(c, '"' + opp.nickname + '"', 204, 136, '#ffd23f', { align: 'center' });
+      XG.rect(c, 0, 0, 256, 224, '#07071a');
+      // candy-cane striped border
+      for (let i = -16; i < 272; i += 8) {
+        const col = ((i / 8) & 1) ? '#d62828' : '#f4f4f4';
+        XG.rect(c, i + (this.t >> 2) % 8, 0, 4, 4, col);
+        XG.rect(c, i + (this.t >> 2) % 8, 220, 4, 4, col);
+      }
+      for (let y = 8; y < 216; y += 8) {
+        const col = ((y / 8) & 1) ? '#d62828' : '#f4f4f4';
+        XG.rect(c, 0, y, 4, 4, col);
+        XG.rect(c, 252, y, 4, 4, col);
+      }
 
-      const lines = XG.isTouch
-        ? ['DODGE: LEFT / RIGHT BUTTONS', 'BLOCK: DOWN   HEAD SHOT: HOLD UP', 'PUNCH: L AND R BUTTONS', 'HIT HIM WHEN HE FLASHES FOR A STAR!']
-        : ['DODGE: LEFT/RIGHT   BLOCK: DOWN', 'PUNCH: Z / X   HEAD SHOT: UP + PUNCH', 'STAR PUNCH: SPACE   PAUSE: P', 'HIT HIM WHEN HE FLASHES FOR A STAR!'];
-      XG.rect(c, 10, 152, 236, 44, '#000'); XG.rect(c, 11, 153, 234, 42, '#1a1a40');
-      lines.forEach((l, i) => XG.text(c, l, 128, 158 + i * 9, i === 3 ? '#ffd23f' : '#fff', { align: 'center' }));
-      if (blink(this.t, 28)) XG.text(c, XG.isTouch ? 'TAP TO FIGHT' : 'PRESS ENTER TO FIGHT', 128, 206, '#fff', { align: 'center', outline: '#000' });
+      const bouts = XG.cfg('bouts', []);
+      const boutTitle = bouts[this.stage] || ('BOUT ' + (this.stage + 1));
+      fitText(c, boutTitle, 128, 9, '#ffd23f', 2, 236);
+
+      // portraits slide in from the sides
+      const slide = Math.max(0, 24 - this.t);
+      const lx = 14 - slide * 3, rx = 178 + slide * 3;
+      framedFace(c, me.id, 'portrait', lx, 26, 1, '#4dff6a');
+      framedFace(c, opp.id, 'portrait', rx, 26, 1, '#ff5050');
+      XG.text(c, XG.cfg('taleOfTape.youLabel', 'YOU'), lx + 32, 96, '#4dff6a', { align: 'center' });
+      XG.text(c, XG.cfg('taleOfTape.opponentLabel', 'OPPONENT'), rx + 32, 96, '#ff5050', { align: 'center' });
+      XG.text(c, 'VS', 128, 48 + Math.round(Math.sin(this.t * 0.15) * 2), '#ff3030', { scale: 3, align: 'center', outline: '#fff' });
+
+      // tale of the tape table
+      // stats filled in below; with HT/WT/AGE the table gets up to 7 rows, so it grows downward a little
+      const filled = (ch, key) => String(XG.cfg('fighters.' + ch.id + '.' + key, '') || '').trim() !== '';
+      const statRows = ['record', 'height', 'weight', 'age', 'hometown'].filter((k) => filled(me, k) || filled(opp, k)).length;
+      const extra = Math.max(0, 2 + statRows - 5) * 4;   // extra pixels of height for each row past 5
+      XG.rect(c, 8, 106, 240, 52 + extra, '#fff');
+      XG.rect(c, 9, 107, 238, 50 + extra, '#10103a');
+      const stat = (ch, key) => String(XG.cfg('fighters.' + ch.id + '.' + key, '') || '').trim();
+      const info = (ch) => ({
+        name: ch.name,
+        nick: '"' + ch.nickname + '"',
+        rec: stat(ch, 'record'),
+        ht: stat(ch, 'height'),
+        wt: stat(ch, 'weight'),
+        age: stat(ch, 'age'),
+        home: stat(ch, 'hometown')
+      });
+      const L = info(me), R = info(opp);
+      // a stat row is shown only if at least one fighter has that value filled in
+      const rows = [
+        [L.name, '', R.name, '#fff'],
+        [L.nick, '', R.nick, '#ffd23f']
+      ];
+      [[L.rec, 'RECORD', R.rec], [L.ht, 'HT', R.ht], [L.wt, 'WT', R.wt], [L.age, 'AGE', R.age]]
+        .forEach(([l, mid, r]) => { if (l || r) rows.push([l, mid, r, '#cfd8ff']); });
+      if (L.home || R.home) rows.push([L.home, 'FROM', R.home, '#cfd8ff']);
+      // 5 rows fit at the normal spacing; more rows are packed a little tighter inside the same box
+      const step = rows.length > 5 ? 8 : 9;
+      const top = 110;
+      rows.forEach(([l, mid, r, col], i) => {
+        const y = top + i * step;
+        if (mid === 'FROM') {
+          // hometowns are long, so they get their own half of the row with no middle label
+          fitText(c, l, 66, y, col, 1, 108, 'center');
+          fitText(c, r, 190, y, col, 1, 108, 'center');
+          return;
+        }
+        fitText(c, l, 104, y, col, 1, 92, 'right');
+        if (mid) XG.text(c, mid, 128, y, '#8a8aa0', { align: 'center' });
+        fitText(c, r, 152, y, col, 1, 92, 'left');
+      });
+
+      // opponent trash talk in a speech box
+      const quote = XG.cfg('fighters.' + opp.id + '.introQuote', opp.tagline || '');
+      // speech box moves down when the stats table grew
+      const qy = 162 + extra;
+      XG.rect(c, 8, qy, 240, 40 - extra, '#fff');
+      XG.rect(c, 10, qy + 2, 236, 36 - extra, '#000');
+      XG.rect(c, 206, qy - 4, 2, 4, '#fff'); XG.rect(c, 210, qy - 6, 2, 6, '#fff'); // tail toward opponent
+      const full = opp.name + ': "' + quote + '"';
+      const shown = this.t > 10 ? full.slice(0, opp.name.length + 3 + Math.floor((this.t - 10) * 1.5)) : '';
+      wrap(shown, 37).slice(0, extra ? 3 : 4).forEach((l, i) => XG.text(c, l, 14, qy + 5 + i * 8, i === 0 ? '#ffd23f' : '#fff'));
+
+      if (this.t > 30 && blink(this.t, 28)) {
+        XG.text(c, XG.isTouch ? XG.cfg('taleOfTape.touchPrompt', 'TAP TO RING THE BELL') : XG.cfg('taleOfTape.prompt', 'PRESS ENTER TO RING THE BELL'), 128, 207, '#fff', { align: 'center', outline: '#000' });
+      }
     }
 
     // ------------------------------------------------------------------ fight
     update_fight() {
       const f = this.fight;
-      if (XG.input.takeTap()) { if (f.mode === 'result' && f.modeT > 70) f.modeT = 220; }
+      const tap = XG.input.takeTap();
+      if (tap && f.mode === 'result' && f.modeT > 70) f.modeT = 220;
+      if (tap && f.mode === 'roundEnd') f.cornerTap = true;
       f.update();
     }
     draw_fight(c) { this.fight.draw(c); }
@@ -214,11 +296,13 @@
       const opp = this.opps[this.stage];
       XG.rect(c, 0, 0, 256, 224, '#1a0608');
       for (let y = 0; y < 224; y += 4) XG.rect(c, 0, y, 256, 1, '#240a0e');
-      XG.text(c, 'GAME OVER', 128, 24, '#ff3030', { scale: 4, align: 'center', outline: '#000' });
-      framedFace(c, opp.id, 'portrait', 96, 76, 1, '#ff5050');
-      XG.text(c, 'BEATEN BY ' + opp.name, 128, 152, '#fff', { scale: 2, align: 'center', shadow: '#000' });
-      XG.text(c, 'FIGHTS WON: ' + this.stage + '/' + this.opps.length, 128, 174, '#ffd23f', { align: 'center' });
-      XG.text(c, 'NO CONTINUES. START OVER!', 128, 186, '#ff8080', { align: 'center' });
+      XG.text(c, XG.cfg('gameOver.headline', 'GAME OVER'), 128, 24, '#ff3030', { scale: 4, align: 'center', outline: '#000' });
+      // the opponent who beat you, shown as beat up as he actually was
+      const lf = this.lastFight && this.lastFight.oppId === opp.id ? this.lastFight : null;
+      framedFace(c, opp.id, 'portrait', 96, 76, 1, '#ff5050', lf ? lf.opp : 'clean');
+      XG.text(c, XG.fill(XG.cfg('gameOver.beatenBy', 'BEATEN BY {OPPONENT}'), { OPPONENT: opp.name }), 128, 152, '#fff', { scale: 2, align: 'center', shadow: '#000' });
+      XG.text(c, XG.fill(XG.cfg('gameOver.fightsWon', 'FIGHTS WON: {WON}/{TOTAL}'), { WON: this.stage, TOTAL: this.opps.length }), 128, 174, '#ffd23f', { align: 'center' });
+      XG.text(c, XG.cfg('gameOver.note', 'NO CONTINUES. START OVER!'), 128, 186, '#ff8080', { align: 'center' });
       if (this.t > 40 && blink(this.t, 28)) XG.text(c, XG.isTouch ? 'TAP TO RETURN' : 'PRESS ENTER', 128, 206, '#fff', { align: 'center' });
     }
 
@@ -233,12 +317,15 @@
     draw_champion(c) {
       this.sky(c); this.snowfall(c);
       this.confetti.forEach((p) => XG.rect(c, p.x, p.y, 3, 3, p.col));
-      XG.text(c, 'CHAMPION!', 128, 18, '#ffd23f', { scale: 4, align: 'center', outline: '#000' });
+      XG.text(c, XG.cfg('ending.headline', 'CHAMPION!'), 128, 18, '#ffd23f', { scale: 4, align: 'center', outline: '#000' });
       const y = 70 + Math.round(Math.sin(this.t * 0.1) * 2);
-      framedFace(c, this.player.id, 'portrait', 96, y, 1, '#ffd23f');
+      // the champion, shown as beat up as he was in the final bout
+      const lf = this.lastFight && this.lastFight.playerId === this.player.id ? this.lastFight : null;
+      framedFace(c, this.player.id, 'portrait', 96, y, 1, '#ffd23f', lf ? lf.player : 'clean');
       santaHat(c, 92, y - 12, 72);
-      XG.text(c, this.player.name + ' BEAT THEM ALL!', 128, 150, '#fff', { scale: 1, align: 'center', shadow: '#000' });
-      XG.text(c, 'MERRY XMAS!', 128, 168, '#ff3030', { scale: 3, align: 'center', outline: '#fff' });
+      fitText(c, XG.fill(XG.cfg('ending.speech', '{WINNER} BEAT THEM ALL!'), { WINNER: this.player.name }), 128, 150, '#fff', 1, 250);
+      XG.text(c, XG.cfg('ending.subline', 'MERRY XMAS!'), 128, 168, '#ff3030', { scale: 3, align: 'center', outline: '#fff' });
+      fitText(c, XG.cfg('ending.credits', ''), 128, 196, '#cfd8ff', 1, 250, 'center');
       if (this.t > 90 && blink(this.t, 28)) XG.text(c, XG.isTouch ? 'TAP TO RETURN' : 'PRESS ENTER', 128, 206, '#fff', { align: 'center', outline: '#000' });
     }
   }

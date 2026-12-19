@@ -30,6 +30,136 @@
     XG.rect(c, rtl ? x + w - fw : x, y, fw, 2, XG.mix(col, 0.4));
   }
 
+  function wrapText(s, n) {
+    const out = []; let line = '';
+    String(s).split(' ').forEach((w) => { if ((line + ' ' + w).trim().length > n) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); });
+    if (line) out.push(line);
+    return out;
+  }
+
+  // Pixel-art Santa referee, 28 x 45 px, drawn from (x, y) = top-left.
+  // pose: 'stand' | 'wave' (right arm up) | 'count' (left arm out, chopping the count) | 'raise' (both arms up)
+  const SANTA = {
+    '.': null, K: '#000000', R: '#d62828', D: '#8e1414', W: '#f4f4f4',
+    S: '#f0b078', P: '#e8707a', E: '#202030', B: '#1a1a1a', Y: '#ffd23f', O: '#b8901a'
+  };
+  const SANTA_BODY = [
+    '............KKKK............',
+    '..........KKRRRRKK.....KKK..',
+    '.........KRRRRRRRRK...KWWWK.',
+    '.........KRRRRRRRRRK..KWWWK.',
+    '........KRRRRRRRRRRK.KWWWWK.',
+    '........KRRRRRRRRRRKKKWWWK..',
+    '.......KRRRRRRRRRRRRKKKWK...',
+    '.......KWWWWWWWWWWWWWWWWK...',
+    '.......KWWWWWWWWWWWWWWWWK...',
+    '........KSSSSSSSSSSSSSSK....',
+    '........KSSSEESSSSEESSSK....',
+    '........KSSSSSSSSSSSSSSK....',
+    '.......KWWWKSSPPSSKWWWWK....',
+    '......KWWWWWWWWWWWWWWWWK....',
+    '......KWWWWWWWWWWWWWWWWK....',
+    '......KWWWWWWWWWWWWWWWWK....',
+    '.......KWWWWWWWWWWWWWWK.....',
+    '........KWWWWWWWWWWWWK......',
+    '.........KKWWWWWWWWKK.......',
+    '.....KKKKKKKKKKKKKKKKKKKK...',
+    '....KWWWWKRRRRRRRRRRKWWWWK..',
+    '....KWWWWKRDRRRRRRDRKWWWWK..',
+    '....KWWWWKRDRRYYYYDRKWWWWK..',
+    '....KSSSSKRDRRYYYYDRKSSSSK..',
+    '....KSSSSKRDRRRRRRDRKSSSSK..',
+    '....KKKKKKRDRRRRRRDRKKKKKK..',
+    '.....KKKKKBBBBBBBBBBKKKKK...',
+    '.........KBBBYYYYBBBBK......',
+    '.........KBBYOOYYBBBBK......',
+    '.........KBBBYYYYBBBBK......',
+    '.........KRRRRRRRRRRRK......',
+    '.........KRRRRRRRRRRRK......',
+    '.........KWWWWWWWWWWWK......',
+    '.........KWWWWWWWWWWWK......',
+    '.........KKKKKKKKKKKKK......',
+    '.........KRRRRKKRRRRRK......',
+    '.........KRRRRKKRRRRRK......',
+    '.........KRRRRKKRRRRRK......',
+    '.........KRRRRKKRRRRRK......',
+    '.........KRRRRKKRRRRRK......',
+    '.........KRRRRKKRRRRRK......',
+    '........KBBBBBKKBBBBBBK.....',
+    '........KBBBBBKKBBBBBBK.....',
+    '.......KBBBBBBKKBBBBBBBK....',
+    '.......KKKKKKKKKKKKKKKKK....'
+  ];
+
+  function drawSantaSprite(c, x, y, pose, wave) {
+    SANTA_BODY.forEach((row, j) => {
+      for (let i = 0; i < row.length; i++) {
+        const col = SANTA[row[i]];
+        if (col) { c.fillStyle = col; c.fillRect(x + i, y + j, 1, 1); }
+      }
+    });
+    const arm = (ax, ay, w, h, col) => { XG.rect(c, x + ax - 1, y + ay - 1, w + 2, h + 2, '#000'); XG.rect(c, x + ax, y + ay, w, h, col); };
+    if (pose === 'raise') {
+      arm(3, 8, 4, 14, '#d62828'); arm(3, 5, 4, 3, '#f0b078');
+      arm(21, 8, 4, 14, '#d62828'); arm(21, 5, 4, 3, '#f0b078');
+    } else if (pose === 'wave') {
+      const wy = Math.round(wave || 0);
+      arm(22, 10 + wy, 4, 11, '#d62828'); arm(22, 7 + wy, 4, 3, '#f0b078');
+    } else if (pose === 'count') {
+      const cy = Math.round(wave || 0);
+      XG.rect(c, x - 7, y + 20 + cy, 12, 6, '#000');
+      XG.rect(c, x - 6, y + 21 + cy, 11, 4, '#d62828');
+      XG.rect(c, x - 10, y + 20 + cy, 5, 6, '#000');
+      XG.rect(c, x - 9, y + 21 + cy, 3, 4, '#f0b078');
+    }
+  }
+
+  // ---------------------------------------------------------------- beat-up faces
+  // Returns a 26x26 copy of a fighter's portrait in the given state, for the HUD corners.
+  const smallCache = {};
+  XG.smallPortrait = function (id, state) {
+    const key = id + ':' + state;
+    if (smallCache[key]) return smallCache[key];
+    const im = XG.portraitFor(id, state);
+    const cv = document.createElement('canvas');
+    cv.width = 26; cv.height = 26;
+    const g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    if (im) g.drawImage(im, 0, 0, 64, 64, 0, 0, 26, 26);
+    smallCache[key] = cv;
+    return cv;
+  };
+
+  // Picks which beat-up portrait sprite to show:
+  //   'battered' = knocked down at least once (or, if batteredRequiresKnockdown is false,
+  //                also when damage reaches batteredFrom)
+  //   'bruised'  = never knocked down, but damage is bruisedFrom or more
+  //   'clean'    = never knocked down and damage under bruisedFrom
+  // frac = share of max HP lost in total (damage adds up over the match). Settings live in config.js.
+  XG.portraitState = function (frac, downs) {
+    const bruisedFrom = Number(XG.cfg('betweenRounds.bruisedFrom', 0.5));
+    const needsKnockdown = XG.cfg('betweenRounds.batteredRequiresKnockdown', true) !== false;
+    const batteredFrom = Number(XG.cfg('betweenRounds.batteredFrom', 0.65));
+    if (downs >= 1) return 'battered';
+    if (!needsKnockdown && frac >= batteredFrom) return 'battered';
+    if (frac >= bruisedFrom) return 'bruised';
+    return 'clean';
+  };
+
+  // The beat-up state of each fighter in a fight: [player state, opponent state].
+  XG.fightPortraitStates = function (f) {
+    return [XG.portraitState(f.pDmgTaken / f.player.maxHp, f.pDownsTotal),
+            XG.portraitState(f.oDmgTaken / f.opp.maxHp, f.oDownsTotal)];
+  };
+
+  // The portrait image for a fighter in a given state; falls back to the clean portrait if a sprite is missing.
+  XG.portraitFor = function (id, state) {
+    const faces = XG.assets.faces[id] || {};
+    if (state === 'battered' && faces.portrait_battered) return faces.portrait_battered;
+    if (state === 'bruised' && faces.portrait_bruised) return faces.portrait_bruised;
+    return faces.portrait;
+  };
+
   class Fight {
     constructor(game, pch, och, stage, total) {
       this.game = game; this.stage = stage; this.total = total;
@@ -37,7 +167,13 @@
       this.opp = new XG.Opponent(och, stage);
       XG.ringCanvas = XG.ringCanvas || XG.buildRing();
       this.layerO = makeLayer(); this.layerP = makeLayer();
-      this.round = 1; this.maxRounds = 3; this.clock = 180; this.clockT = 0;
+      this.round = 1;
+      this.maxRounds = Math.max(1, XG.cfg('rules.maxRounds', 3) | 0);
+      this.roundLen = Math.max(1, Math.round(XG.cfg('rules.roundDurationSeconds', 45)));
+      this.clock = this.roundLen; this.clockT = 0;
+      this.pDownsTotal = 0; this.oDownsTotal = 0;
+      this.pDmgTaken = 0; this.oDmgTaken = 0; // total HP lost over the whole match (healing doesn't erase it)
+      this.cornerTap = false;
       this.mode = 'intro'; this.modeT = 0; this.frame = 0;
       this.fx = []; this.pops = []; this.flashes = []; this.shake = 0; this.hitstop = 0;
       this.pPts = 0; this.oPts = 0; this.pDowns = 0; this.oDowns = 0;
@@ -82,7 +218,7 @@
         case 'fight':
           P.update(this, true);
           O.update(this);
-          if (++this.clockT >= 30) {
+          if (++this.clockT >= 60) { // 60 frames = 1 real second
             this.clockT = 0;
             if (--this.clock <= 0) { this.clock = 0; this.setMode('roundEnd'); XG.audio.sfx('bell'); }
           }
@@ -110,7 +246,16 @@
 
         case 'roundEnd':
           P.update(this, false); idleOpp();
-          if (this.modeT >= 130) { if (this.round < this.maxRounds) this.nextRound(); else this.finish('DECISION', this.pPts > this.oPts); }
+          if (this.round >= this.maxRounds) {
+            if (this.modeT >= 130) this.finish('DECISION', this.decisionWin());
+            break;
+          }
+          {
+            const auto = Number(XG.cfg('betweenRounds.autoAdvanceSeconds', 8)) || 0;
+            const pressed = this.modeT > 30 && (I.consume('confirm', 0) || this.cornerTap);
+            this.cornerTap = false;
+            if (pressed || (auto > 0 && this.modeT >= auto * 60)) { XG.audio.sfx('select'); this.nextRound(); }
+          }
           break;
 
         case 'result':
@@ -122,6 +267,16 @@
           }
           break;
       }
+    }
+
+    // Decision after the last round: points, then fewer knockdowns, then more HP left.
+    // A dead-even decision goes to the player.
+    decisionWin() {
+      if (this.pPts !== this.oPts) return this.pPts > this.oPts;
+      if (this.pDownsTotal !== this.oDownsTotal) return this.pDownsTotal < this.oDownsTotal;
+      const pf = this.player.hp / this.player.maxHp, of = Math.max(0, this.opp.hp) / this.opp.maxHp;
+      if (pf !== of) return pf > of;
+      return true;
     }
 
     resultSound() {
@@ -137,7 +292,7 @@
 
     nextRound() {
       const P = this.player, O = this.opp;
-      this.round++; this.clock = 180; this.clockT = 0; this.oDowns = 0; this.pDowns = 0;
+      this.round++; this.clock = this.roundLen; this.clockT = 0; this.oDowns = 0; this.pDowns = 0;
       P.resetRound(); P.hp = Math.min(P.maxHp, P.hp + 35); P.hearts = Math.min(30, P.hearts + 6);
       O.resetRound(); O.hp = Math.min(O.maxHp, O.hp + O.maxHp * 0.2);
       this.setMode('intro');
@@ -146,7 +301,7 @@
     oppDown() {
       const O = this.opp;
       O.hp = 0; O.go('down');
-      this.oDowns++; this.pPts += 10;
+      this.oDowns++; this.oDownsTotal++; this.pPts += 10;
       this.shake = 16; this.crowdFlash(8);
       XG.audio.sfx('knockdown');
       if (this.oDowns >= 3) { this.finish('TKO', true); return; }
@@ -165,7 +320,7 @@
     playerDown() {
       const P = this.player;
       P.hp = 0; P.go('down'); P.stars = 0;
-      this.pDowns++; this.oPts += 10;
+      this.pDowns++; this.pDownsTotal++; this.oPts += 10;
       this.shake = 16; this.crowdFlash(8);
       XG.audio.sfx('knockdown');
       if (this.pDowns >= 3) { this.finish('TKO', false); return; }
@@ -186,7 +341,9 @@
       if (this.mode !== 'fight') return;
       const P = this.player, O = this.opp;
       const pt = O.hitPoint(high || upper);
+      const hpBefore = O.hp;
       const res = O.receivePunch(this, high, upper);
+      this.oDmgTaken += Math.max(0, hpBefore - Math.max(0, O.hp));
       const x = pt.x + XG.randInt(-6, 6), y = pt.y;
       switch (res.r) {
         case 'guard':
@@ -220,11 +377,13 @@
       const px = 128 + Math.round(P.offX), py = 170;
       if (P.blocking && P.state === 'idle') {
         const dmg = m.kind === 'body' ? 0 : m.dmg * opp.power * (m.kind === 'hay' ? 0.5 : 0.25);
+        this.pDmgTaken += Math.min(dmg, Math.max(0, P.hp));
         P.hp -= dmg; P.hearts = Math.max(0, P.hearts - (m.kind === 'body' ? 1 : 2));
         XG.audio.sfx('block'); this.shake = 4; this.spark('guard', px, 168);
         if (P.hp <= 0) this.playerDown();
         return 'blocked';
       }
+      this.pDmgTaken += Math.min(m.dmg * opp.power, Math.max(0, P.hp));
       P.takeHit(m.dmg * opp.power, this);
       this.oPts++; this.hitstop = 5; this.shake = 10; this.crowdFlash(2);
       XG.audio.sfx('hurt'); this.spark('big', px, py);
@@ -235,6 +394,7 @@
     // ----------------------------------------------------------------------------------------- draw
 
     draw(ctx) {
+      if (this.mode === 'roundEnd') { this.drawBetweenRounds(ctx); return; }
       const P = this.player, O = this.opp;
       ctx.save();
       if (this.shake > 0) ctx.translate(this.frame % 2 ? Math.min(3, this.shake) : -Math.min(3, this.shake), 0);
@@ -245,7 +405,7 @@
       O.draw(this.layerO.c);
       blit(ctx, this.layerO, O.tint());
 
-      if (this.mode === 'countO' || this.mode === 'countP') this.drawRef(ctx);
+      this.drawSanta(ctx); // drawn behind the player, in front of the opponent
 
       this.layerP.c.clearRect(0, 0, XG.W, XG.H);
       P.draw(this.layerP.c);
@@ -259,15 +419,68 @@
       this.drawBanner(ctx);
     }
 
-    drawRef(c) {
-      const x = 205, y = 150, w = Math.sin(this.frame * 0.3) * 4;
-      XG.rect(c, x - 6, y - 14, 14, 16, '#000'); XG.rect(c, x - 5, y - 14, 12, 15, '#f4f4f4');
-      XG.rect(c, x - 1, y - 14, 4, 2, '#000');
-      XG.rect(c, x - 5, y + 1, 12, 14, '#000'); XG.rect(c, x - 4, y + 1, 10, 13, '#222');
-      XG.disc(c, x + 1, y - 21, 6, '#000'); XG.disc(c, x + 1, y - 21, 5, '#e0a070');
-      XG.rect(c, x - 4, y - 26, 10, 3, '#3a2a1a');
-      XG.line(c, x - 5, y - 11, x - 14, y - 24 + w, 4, '#000'); XG.line(c, x - 5, y - 11, x - 14, y - 24 + w, 2, '#f4f4f4');
-      XG.disc(c, x - 14, y - 26 + w, 3, '#e0a070');
+    // ---------------------------------------------------------------- Santa referee
+    // Santa is only on screen when the action is stopped: bout / round start, knockdown
+    // counts, end of round and the result. He stands at the right edge so the fighters stay visible.
+    santaState() {
+      const T = this.modeT;
+      switch (this.mode) {
+        case 'intro': {
+          let x = 300;                                   // slide in from the right, then back out
+          if (T < 20) x = 300 - (T / 20) * 82;
+          else if (T < 86) x = 218;
+          else x = 218 + ((T - 86) / 19) * 82;
+          return {
+            x, pose: T >= 72 ? 'wave' : 'stand', wave: T >= 72 ? Math.sin(T * 0.5) * 3 : 0,
+            bubble: T >= 72 ? XG.cfg('santa.fightCall', 'FIGHT!') : (T >= 22 ? 'ROUND ' + this.round : '')
+          };
+        }
+        case 'countO':
+        case 'countP': {
+          const x = T < 20 ? 300 - (T / 20) * 82 : 218;
+          const loser = this.mode === 'countO' ? this.opp.ch.name : this.player.ch.name;
+          let bubble = XG.fill(XG.cfg('santa.knockdownCall', 'DOWN GOES {LOSER}!'), { LOSER: loser });
+          if (this.count > 0) bubble = this.count + XG.cfg('santa.countSuffix', '!');
+          return { x, pose: 'count', wave: Math.sin(this.frame * 0.3) * 3, bubble };
+        }
+        case 'roundEnd': {
+          let x = 218;
+          if (T < 16) x = 300 - (T / 16) * 82;
+          else if (T > 112) x = 218 + ((T - 112) / 18) * 82;
+          return { x, pose: 'wave', wave: 0, bubble: '' };
+        }
+        case 'result': {
+          const x = T < 24 ? 300 - (T / 24) * 82 : 218;
+          const r = this.result, vars = { WINNER: r.win ? this.player.ch.name : this.opp.ch.name };
+          let bubble;
+          if (r.kind === 'KO') bubble = XG.cfg('santa.koCall', 'KO!');
+          else if (r.kind === 'TKO') bubble = XG.cfg('santa.tkoCall', 'TKO!');
+          else bubble = XG.fill(r.win ? XG.cfg('santa.decisionWinCall', 'WINNER: {WINNER}!') : XG.cfg('santa.decisionLoseCall', 'WINNER: {WINNER}!'), vars);
+          return { x, pose: 'raise', wave: 0, bubble: T >= 24 ? bubble : '' };
+        }
+      }
+      return null;
+    }
+
+    drawSanta(c) {
+      const st = this.santaState();
+      if (!st || st.x >= 256) return;
+      const bob = Math.floor(this.frame / 16) % 2;
+      drawSantaSprite(c, Math.round(st.x), 168 + bob, st.pose, st.wave);
+      if (st.bubble) this.drawBubble(c, st.bubble, Math.round(st.x) + 14);
+    }
+
+    // Retro speech bubble above Santa, kept below the HUD (top 32px) and inside the screen.
+    drawBubble(c, text, cx) {
+      const lines = wrapText(text, 14).slice(0, 3);
+      const w = Math.max(...lines.map((l) => XG.textWidth(l, 1))) + 8;
+      const h = lines.length * 9 + 5;
+      const x = Math.max(4, Math.min(252 - w, Math.round(cx - w / 2)));
+      const y = 164 - h;
+      XG.rect(c, x - 1, y - 1, w + 2, h + 2, '#000');
+      XG.rect(c, x, y, w, h, '#fff');
+      XG.rect(c, cx - 2, y + h, 4, 3, '#000'); XG.rect(c, cx - 1, y + h, 2, 2, '#fff'); // tail
+      lines.forEach((l, i) => XG.text(c, l, x + w / 2, y + 3 + i * 9, '#10103a', { align: 'center' }));
     }
 
     drawFx(c) {
@@ -289,9 +502,20 @@
       XG.rect(c, 0, 0, XG.W, 32, '#000');
       XG.rect(c, 0, 31, XG.W, 1, '#444');
 
-      const pf = XG.assets.faces[P.ch.id], of = XG.assets.faces[O.ch.id];
-      XG.rect(c, 2, 2, 28, 28, '#fff'); if (pf.mini) c.drawImage(pf.mini, 3, 3);
-      XG.rect(c, 226, 2, 28, 28, '#fff'); if (of.mini) c.drawImage(of.mini, 227, 3);
+      // corner portraits: the normal mini while clean, the beat-up portrait once bruised/battered
+      const [pState, oState] = XG.fightPortraitStates(this);
+      const hudFace = (id, x, state) => {
+        XG.rect(c, x, 2, 28, 28, '#fff');
+        const faces = XG.assets.faces[id] || {};
+        c.imageSmoothingEnabled = false;
+        if (state === 'clean' || !XG.portraitFor(id, state)) {
+          if (faces.mini) c.drawImage(faces.mini, x + 1, 3);
+        } else {
+          c.drawImage(XG.smallPortrait(id, state), x + 1, 3);
+        }
+      };
+      hudFace(P.ch.id, 2, pState);
+      hudFace(O.ch.id, 226, oState);
 
       XG.text(c, P.ch.name, 34, 3, '#fff');
       bar(c, 34, 13, 64, 7, P.hp / P.maxHp, '#3adf4a', false, true, this.lagP);
@@ -311,12 +535,118 @@
       XG.text(c, m + ':' + String(s).padStart(2, '0'), 128, 14, '#fff', { align: 'center', scale: 2 });
     }
 
+    // Who is ahead so far: knockdowns scored first, then total damage dealt. Close = tied.
+    // Returns 'player', 'opp' or 'tied'.
+    whoIsAhead() {
+      if (this.oDownsTotal !== this.pDownsTotal) return this.oDownsTotal > this.pDownsTotal ? 'player' : 'opp';
+      const byPlayer = this.oDmgTaken / this.opp.maxHp;   // share of the opponent's HP the player took away
+      const byOpp = this.pDmgTaken / this.player.maxHp;
+      if (Math.abs(byPlayer - byOpp) < 0.08) return 'tied';
+      return byPlayer > byOpp ? 'player' : 'opp';
+    }
+
+    // untouched = no knockdowns and less than untouchedMax damage taken (share of max HP).
+    betweenLine(ch, state, untouched) {
+      if (state === 'winning' && untouched) {
+        return XG.cfg('fighters.' + ch.id + '.betweenUntouched', XG.cfg('betweenRounds.defaults.untouched', ''));
+      }
+      const key = state === 'winning' ? 'betweenWinning' : state === 'losing' ? 'betweenLosing' : 'betweenTied';
+      return XG.cfg('fighters.' + ch.id + '.' + key, XG.cfg('betweenRounds.defaults.' + state, ''));
+    }
+
+    // Full cut screen between rounds, styled like the Tale of the Tape.
+    drawBetweenRounds(c) {
+      const P = this.player, O = this.opp;
+      const me = P.ch, opp = O.ch;
+      const vars = { ROUND: this.round, NEXT: this.round + 1 };
+
+      XG.rect(c, 0, 0, 256, 224, '#07071a');
+      for (let i = -16; i < 272; i += 8) {
+        const col = ((i / 8) & 1) ? '#d62828' : '#f4f4f4';
+        XG.rect(c, i + (this.modeT >> 2) % 8, 0, 4, 4, col);
+        XG.rect(c, i + (this.modeT >> 2) % 8, 220, 4, 4, col);
+      }
+      for (let y = 8; y < 216; y += 8) {
+        const col = ((y / 8) & 1) ? '#d62828' : '#f4f4f4';
+        XG.rect(c, 0, y, 4, 4, col);
+        XG.rect(c, 252, y, 4, 4, col);
+      }
+
+      const last = this.round >= this.maxRounds;
+      const banner = XG.fill(XG.cfg('betweenRounds.banner', 'END OF ROUND {ROUND}'), vars);
+      XG.text(c, banner, 128, 8, '#ffd23f', { scale: 2, align: 'center', outline: '#000' });
+      XG.text(c, last ? XG.cfg('betweenRounds.finalLine', 'THE JUDGES DECIDE...') : XG.fill(XG.cfg('betweenRounds.nextLine', 'GET READY FOR ROUND {NEXT}'), vars), 128, 25, '#fff', { align: 'center', shadow: '#000' });
+
+      // portraits, 2x, sliding in from the sides
+      const slide = Math.max(0, 16 - this.modeT) * 4;
+      const px = 6 - slide, ox = 186 + slide;
+      const pLevel = XG.portraitState(this.pDmgTaken / P.maxHp, this.pDownsTotal);
+      const oLevel = XG.portraitState(this.oDmgTaken / O.maxHp, this.oDownsTotal);
+      const portrait = (ch, x, border, state) => {
+        const im = XG.portraitFor(ch.id, state);
+        XG.rect(c, x - 3, 34, 70, 70, border);
+        XG.rect(c, x - 1, 36, 66, 66, '#000');
+        if (im) { c.imageSmoothingEnabled = false; c.drawImage(im, x, 37, 64, 64); }
+      };
+      portrait(me, px, '#4dff6a', pLevel);
+      portrait(opp, ox, '#ff5050', oLevel);
+
+
+      // damage + knockdowns summary in the middle
+      const pct = (d, max) => Math.min(100, Math.round((d / max) * 100)) + '%';
+      XG.text(c, me.name, px + 32, 108, '#4dff6a', { align: 'center' });
+      XG.text(c, opp.name, ox + 32, 108, '#ff8080', { align: 'center' });
+
+      XG.text(c, XG.cfg('betweenRounds.damageLabel', 'DAMAGE TAKEN'), 128, 44, '#8a8aa0', { align: 'center' });
+      XG.text(c, pct(this.pDmgTaken, P.maxHp), 110, 54, '#4dff6a', { align: 'right' });
+      XG.text(c, pct(this.oDmgTaken, O.maxHp), 146, 54, '#ff8080', { align: 'left' });
+      XG.text(c, XG.cfg('betweenRounds.knockdownsLabel', 'KNOCKDOWNS'), 128, 70, '#8a8aa0', { align: 'center' });
+      XG.text(c, String(this.pDownsTotal), 110, 80, '#4dff6a', { align: 'right' });
+      XG.text(c, String(this.oDownsTotal), 146, 80, '#ff8080', { align: 'left' });
+
+      // messages: each fighter talks depending on whether he is winning or losing
+      const ahead = this.whoIsAhead();
+      const myState = ahead === 'player' ? 'winning' : ahead === 'opp' ? 'losing' : 'tied';
+      const oppState = ahead === 'opp' ? 'winning' : ahead === 'player' ? 'losing' : 'tied';
+      const box = (y, ch, line, col) => {
+        XG.rect(c, 8, y, 240, 40, '#fff');
+        XG.rect(c, 10, y + 2, 236, 36, '#000');
+        wrapText(ch.name + ': "' + line + '"', 37).slice(0, 4).forEach((l, i) => XG.text(c, l, 14, y + 6 + i * 8, i === 0 ? col : '#fff'));
+      };
+      const untouchedMax = Number(XG.cfg('betweenRounds.untouchedMax', 0.15));
+      const pUntouched = this.pDownsTotal === 0 && this.pDmgTaken / P.maxHp < untouchedMax;
+      const oUntouched = this.oDownsTotal === 0 && this.oDmgTaken / O.maxHp < untouchedMax;
+      if (this.modeT > 10) box(120, me, this.betweenLine(me, myState, pUntouched), '#4dff6a');
+      if (this.modeT > 25) box(162, opp, this.betweenLine(opp, oppState, oUntouched), '#ff8080');
+
+      // TKO warning: 2 knockdowns in this round means one more ends the fight (3 in a round = TKO).
+      if (!last && Math.floor(this.modeT / 16) % 2 === 0) {
+        const warn = XG.cfg('betweenRounds.tkoWarning', 'ONE MORE KD = TKO!');
+        const badge = (cx) => {
+          const w = XG.textWidth(warn, 1) + 6;
+          // keep the badge on screen: the portraits sit close to the left and right edges
+          const bx = Math.max(6, Math.min(250 - w, cx - Math.floor(w / 2)));
+          XG.rect(c, bx, 88, w, 11, '#ffd23f');
+          XG.rect(c, bx + 1, 89, w - 2, 9, '#b01020');
+          XG.text(c, warn, bx + Math.floor(w / 2), 90, '#fff', { align: 'center' });
+        };
+        if (this.pDowns >= 2) badge(px + 32);
+        if (this.oDowns >= 2) badge(ox + 32);
+      }
+
+      if (!last && this.modeT > 30 && Math.floor(this.modeT / 28) % 2 === 0) {
+        const prompt = XG.isTouch ? XG.cfg('betweenRounds.touchPrompt', 'TAP FOR ROUND {NEXT}') : XG.cfg('betweenRounds.prompt', 'PRESS ENTER FOR ROUND {NEXT}');
+        XG.text(c, XG.fill(prompt, vars), 128, 207, '#fff', { align: 'center', outline: '#000' });
+      }
+    }
+
+
     drawBanner(c) {
       const o = { align: 'center', outline: '#000' };
       const P = this.player;
       if (this.mode === 'intro') {
         if (this.modeT < 72) XG.text(c, 'ROUND ' + this.round, 128, 74, '#fff', Object.assign({ scale: 3 }, o));
-        else XG.text(c, 'FIGHT!', 128, 70, '#ff3030', Object.assign({ scale: 4 }, o));
+        else XG.text(c, XG.cfg('santa.fightCall', 'FIGHT!'), 128, 70, '#ff3030', Object.assign({ scale: 4 }, o));
       } else if (this.mode === 'countO') {
         XG.text(c, 'KNOCKDOWN!', 128, 44, '#ffd23f', Object.assign({ scale: 2 }, o));
         if (this.count > 0) XG.text(c, this.count, 128, 70, '#fff', Object.assign({ scale: 6 }, o));
@@ -327,13 +657,20 @@
         const frac = Math.min(1, this.getup / this.getupNeed);
         bar(c, 78, 134, 100, 7, frac, '#4dd0ff', false, false);
       } else if (this.mode === 'roundEnd') {
-        XG.text(c, 'END OF ROUND', 128, 78, '#fff', Object.assign({ scale: 2 }, o));
+        // final round: the bell banner over the ring, then the decision
       } else if (this.mode === 'result') {
         const r = this.result;
         const big = r.kind === 'DECISION' ? 3 : 5;
         XG.text(c, r.kind + (r.kind === 'DECISION' ? '' : '!'), 128, 62, '#ffd23f', Object.assign({ scale: big }, o));
-        XG.text(c, r.win ? 'YOU WIN!' : 'YOU LOSE', 128, 108, r.win ? '#4dff6a' : '#ff4040', Object.assign({ scale: 3 }, o));
-        if (r.kind === 'DECISION') XG.text(c, 'POINTS ' + this.pPts + ' TO ' + this.oPts, 128, 138, '#fff', o);
+        XG.text(c, r.win ? XG.cfg('result.win', 'YOU WIN!') : XG.cfg('result.lose', 'YOU LOSE'), 128, 108, r.win ? '#4dff6a' : '#ff4040', Object.assign({ scale: 3 }, o));
+        if (r.kind === 'DECISION') XG.text(c, XG.fill(XG.cfg('result.points', 'POINTS {P} TO {O}'), { P: this.pPts, O: this.oPts }), 128, 134, '#fff', o);
+        // the opponent's reaction quote
+        const O = this.opp.ch;
+        const q = r.win ? XG.cfg('fighters.' + O.id + '.loseQuote', '') : XG.cfg('fighters.' + O.id + '.winQuote', '');
+        if (q && this.modeT > 40) {
+          // kept on the left so it never runs into Santa's speech bubble
+          wrapText(O.name + ': "' + q + '"', 30).slice(0, 3).forEach((l, i) => XG.text(c, l, 8, 148 + i * 9, '#ffd23f', { outline: '#000' }));
+        }
       }
       if (this.paused) {
         XG.rect(c, 0, 80, 256, 50, 'rgba(0,0,0,0.75)');
