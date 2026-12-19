@@ -46,7 +46,8 @@ window.XG_CONFIG = {
   },
 
   /* ---------- Fighters ----------
-     introQuote:   said by this fighter in the pre-match cutscene when he is the opponent.
+     introQuote:   said by this fighter in the pre-match cutscene when they are the opponent.
+     introQuotes:  optional per-player overrides keyed by player id (eric, jeff, jeremy, kevin).
      betweenWinning / betweenLosing / betweenTied:
                   said on the between-round cut screen, depending on whether this fighter is
                   ahead, behind, or the fight is even so far.
@@ -103,6 +104,12 @@ window.XG_CONFIG = {
       name: 'JUDY', nickname: 'THE BANK',
       hometown: 'NORTH POLE VAULT', height: "5'2\"", weight: '95 LBS', age: '75', record: '99-0',
       introQuote: 'TIME FOR YOUR XMAS WITHDRAWAL... IF YOU CAN EARN IT!',
+      introQuotes: {
+        eric: "YOU'RE SPECIAL... TO ME.",
+        jeff: 'I ALWAYS WANTED A GIRL.',
+        jeremy: 'TIME FOR YOUR XMAS WITHDRAWAL... IF YOU CAN EARN IT!',
+        kevin: "DON'T LOOK AT ME WITH THOSE GAY EYES."
+      },
       winQuote: 'THE BANK IS CLOSED! BETTER LUCK NEXT CHRISTMAS!',
       betweenWinning: 'COME CLEAN MY HOUSE',
       betweenLosing: 'HEY! WATCH THE CASH! THAT WAS FOR ...!',
