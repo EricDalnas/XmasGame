@@ -1,0 +1,188 @@
+/* =====================================================================
+   XMAS KNOCKOUT!! - TEXT & RULES CONFIG
+   ---------------------------------------------------------------------
+   Edit anything in this file in a normal text editor, save, and reload
+   the page. No build step needed.
+
+   Tips:
+     - Keep text SHORT. The screen is only 256 pixels wide, so long lines
+       get wrapped or shrunk automatically. UPPERCASE looks most retro
+       (the game draws everything in uppercase anyway).
+     - Supported punctuation: . , ! ? ' " : - / ( ) + * < >
+     - To put a fighter's name inside a line, write {WINNER}, {LOSER},
+       {PLAYER} or {OPPONENT}. It gets swapped for the real name.
+   ===================================================================== */
+
+window.XG_CONFIG = {
+
+  /* ---------- Round rules ---------- */
+  rules: {
+    roundDurationSeconds: 45,  // length of one round in real seconds (shown on the clock)
+    maxRounds: 3               // rounds per match; after the last round it's a decision
+  },
+
+  /* ---------- Title screen ---------- */
+  title: {
+    line1: 'XMAS',
+    line2: 'KNOCKOUT!!',
+    subtitle: 'CHRISTMAS FIGHT NIGHT',
+    tagline: 'NO CONTINUES!',
+    prompt: 'PRESS ENTER',
+    touchPrompt: 'TAP TO START'
+  },
+
+  /* ---------- Bout titles (Tale of the Tape cutscene) ---------- */
+  bouts: [
+    'BOUT 1 - CANDY CANE OPENER',
+    'BOUT 2 - GINGERBREAD GRUDGE MATCH',
+    'BOUT 3 - NORTH POLE TITLE BOUT'
+  ],
+  taleOfTape: {
+    youLabel: 'YOU',
+    opponentLabel: 'OPPONENT',
+    prompt: 'PRESS ENTER TO RING THE BELL',
+    touchPrompt: 'TAP TO RING THE BELL'
+  },
+
+  /* ---------- Fighters ----------
+     introQuote:   said by this fighter in the pre-match cutscene when he is the opponent.
+     betweenWinning / betweenLosing / betweenTied:
+                  said on the between-round cut screen, depending on whether this fighter is
+                  ahead, behind, or the fight is even so far.
+     betweenUntouched: said instead of betweenWinning when he is winning and barely got hit.
+     height / weight / age: shown on the Tale of the Tape card. Leave '' to hide that row.
+     winQuote:     said on the result screen when he beats you.
+     loseQuote:    said on the result screen when you beat him. */
+  fighters: {
+    eric: {
+      name: 'ERIC', nickname: 'THE BEARD',
+      hometown: 'WEST GREENWICH, RI', height: "5'9\"", weight: '195 LBS', age: '49', record: '24-3',
+      introQuote: 'I KEEP IT SIMPLE: DODGE, PUNCH, REPEAT.',
+      winQuote: 'NOTHING PERSONAL. MERRY CHRISTMAS!',
+      betweenWinning: 'I KEEP IT SIMPLE, AND IT IS WORKING.',
+      betweenLosing: 'PATIENCE. I HIT LATE, REMEMBER?',
+      betweenTied: 'EVEN ROUND. NEXT ONE IS MINE.',
+      betweenUntouched: 'HAVEN\'T EVEN WARMED UP YET.',
+      loseQuote: 'GOOD FOOTWORK. YOU EARNED THAT ONE.'
+    },
+    jeff: {
+      name: 'JEFF', nickname: 'BACKWARDS',
+      hometown: 'NORTH POLE, AK', height: "5'8\"", weight: '155 LBS', age: '40', record: '21-5',
+      introQuote: 'HOPE YOU LIKE PEPPERMINT. THIS WILL STING.',
+      winQuote: 'SWEET VICTORY. LITERALLY.',
+      betweenWinning: 'FEELING MINTY FRESH OVER HERE!',
+      betweenLosing: 'OW. OK. TIME FOR A COMEBACK.',
+      betweenTied: 'NECK AND NECK. BRING IT.',
+      betweenUntouched: 'COOL AS A CANDY CANE. NOT A SCRATCH!',
+      loseQuote: 'OW. OK. THAT WAS A REAL HOOK.'
+    },
+    jeremy: {
+      name: 'JEREMY', nickname: 'THE WALL',
+      hometown: 'FROSTY FALLS', height: "5'8\"", weight: '225 LBS', age: '42', record: '27-2',
+      introQuote: 'YOU CANNOT SEE MY EYES. YOU CANNOT READ MY MOVES.',
+      winQuote: 'DING DING. THAT IS THE SOUND OF YOU LOSING.',
+      betweenWinning: 'YOU CANNOT READ MY MOVES. CLEARLY.',
+      betweenLosing: 'LUCKY ROUND. IT WILL NOT HAPPEN AGAIN.',
+      betweenTied: 'DEAD EVEN. THE WALL DOES NOT MOVE.',
+      betweenUntouched: 'NOT A MARK ON ME. THE WALL STANDS.',
+      loseQuote: 'MY SUNGLASSES... ARE YOU KIDDING ME?'
+    },
+    kevin: {
+      name: 'KEVIN', nickname: 'SMILEY',
+      hometown: 'MISTLETOE MEADOWS', height: "5'6\"", weight: '165 LBS', age: '45', record: '19-6',
+      introQuote: 'I SMILE BECAUSE I KNOW HOW THIS ENDS. HEH.',
+      winQuote: 'SMILE! YOU JUST GOT KNOCKED OUT!',
+      betweenWinning: 'STILL SMILING! ARE YOU?',
+      betweenLosing: 'STILL SMILING. MOSTLY. OW.',
+      betweenTied: "SMILE! IT IS ANYBODY'S FIGHT!",
+      betweenUntouched: 'STILL SMILING, NOT A HAIR OUT OF PLACE!',
+      loseQuote: 'STILL SMILING. MOSTLY.'
+    }
+  },
+
+  /* ---------- Between-round cut screen ----------
+     Shown after round 1 and round 2 (not after the last round, which goes to the decision).
+     banner / nextLine: {ROUND} = round just finished, {NEXT} = next round number.
+     autoAdvanceSeconds: continues on its own after this many seconds (0 = wait for a button).
+     lines: used when a fighter has no betweenWinning / betweenLosing / betweenTied of his own. */
+  betweenRounds: {
+    banner: 'END OF ROUND {ROUND}',
+    nextLine: 'GET READY FOR ROUND {NEXT}',
+    finalLine: 'THE JUDGES DECIDE...',   // shown after the final round, before the decision
+    prompt: 'PRESS ENTER FOR ROUND {NEXT}',
+    touchPrompt: 'TAP FOR ROUND {NEXT}',
+    autoAdvanceSeconds: 8,
+    // Beat-up portrait sprites (between rounds, HUD corners, end screens).
+    // Damage = share of max HP lost in total over the match.
+    //   clean:    0 knockdowns and damage under bruisedFrom
+    //   bruised:  0 knockdowns and damage bruisedFrom or more
+    //   battered: knocked down at least once
+    bruisedFrom: 0.50,
+    batteredRequiresKnockdown: true,   // false = also battered when damage reaches batteredFrom
+    batteredFrom: 0.65,                // only used when batteredRequiresKnockdown is false
+    untouchedMax: 0.15,                // under this damage and 0 knockdowns = "untouched" brag line
+    tkoWarning: 'ONE MORE KD = TKO!',  // shown when a fighter has 2 knockdowns in the round
+    damageLabel: 'DAMAGE TAKEN',
+    knockdownsLabel: 'KNOCKDOWNS',
+    defaults: {
+      winning: 'LOOKING GOOD! KEEP IT UP!',
+      losing: 'SHAKE IT OFF. TIME TO COME BACK!',
+      tied: 'TOO CLOSE TO CALL. NEXT ROUND DECIDES IT!',
+      untouched: 'BARELY BROKE A SWEAT. IS THAT ALL YOU GOT?'
+    }
+  },
+
+  /* ---------- Santa Claus, the referee ---------- */
+  santa: {
+    fightCall: 'FIGHT!',
+    knockdownCall: 'DOWN GOES {LOSER}!',
+    countSuffix: '!',            // count shows as 1! 2! 3! ...
+    koCall: 'KO!',
+    tkoCall: 'TKO!',
+    decisionWinCall: 'WINNER: {WINNER}!',
+    decisionLoseCall: 'WINNER: {WINNER}!'
+  },
+
+  /* ---------- Result screen (inside a fight) ---------- */
+  result: {
+    win: 'YOU WIN!',
+    lose: 'YOU LOSE',
+    points: 'POINTS {P} TO {O}'
+  },
+
+  /* ---------- Game over screen ---------- */
+  gameOver: {
+    headline: 'GAME OVER',
+    beatenBy: 'BEATEN BY {OPPONENT}',
+    fightsWon: 'FIGHTS WON: {WON}/{TOTAL}',
+    note: 'NO CONTINUES. START OVER!'
+  },
+
+  /* ---------- Championship / ending screen ---------- */
+  ending: {
+    headline: 'CHAMPION!',
+    speech: '{WINNER} BEAT THEM ALL!',
+    subline: 'MERRY XMAS!',
+    credits: 'SANTA CLAUS, REFEREE - THANKS FOR PLAYING'   // keep under ~40 characters
+  }
+};
+
+/* ---------------------------------------------------------------------
+   Small helper used by the other scripts: XG.cfg('santa.fightCall', 'FIGHT!')
+   returns the config value, or the fallback if it is missing.
+   --------------------------------------------------------------------- */
+(function () {
+  const XG = (window.XG = window.XG || {});
+  XG.cfg = function (path, fallback) {
+    let v = window.XG_CONFIG;
+    for (const key of String(path).split('.')) {
+      if (v == null || typeof v !== 'object' || !(key in v)) return fallback;
+      v = v[key];
+    }
+    return v == null ? fallback : v;
+  };
+  // Replace {WINNER} {LOSER} {PLAYER} {OPPONENT} {P} {O} {WON} {TOTAL} placeholders.
+  XG.fill = function (text, vars) {
+    return String(text == null ? '' : text).replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null ? vars[k] : m));
+  };
+})();

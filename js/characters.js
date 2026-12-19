@@ -1,7 +1,6 @@
 (function () {
   const XG = (window.XG = window.XG || {});
 
-  XG.TITLE = ['XMAS', 'KNOCKOUT!!'];
 
   /*
    * Add a character by adding an entry here plus 3 face images (see tools/prep_faces.py).
@@ -65,4 +64,10 @@
       }
     }
   ];
+
+  // Names and nicknames can be changed in js/config.js.
+  XG.ROSTER.forEach((ch) => {
+    ch.name = XG.cfg('fighters.' + ch.id + '.name', ch.name);
+    ch.nickname = XG.cfg('fighters.' + ch.id + '.nickname', ch.nickname);
+  });
 })();
