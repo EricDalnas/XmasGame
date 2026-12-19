@@ -55,26 +55,26 @@ window.XG_CONFIG = {
      loseQuote:    said on the result screen when you beat him. */
   fighters: {
     eric: {
-      name: 'ERIC', nickname: 'THE BEARD',
+      name: 'ERIC', nickname: 'King Eric',
       hometown: 'WEST GREENWICH, RI', height: "5'9\"", weight: '195 LBS', age: '49', record: '24-3',
       introQuote: 'I KEEP IT SIMPLE: DODGE, PUNCH, REPEAT.',
-      winQuote: 'NOTHING PERSONAL. MERRY CHRISTMAS!',
+      winQuote: 'STILL GOT IT. MERRY CHRISTMAS LOSER!',
       betweenWinning: 'I KEEP IT SIMPLE, AND IT IS WORKING.',
       betweenLosing: 'PATIENCE. I HIT LATE, REMEMBER?',
       betweenTied: 'EVEN ROUND. NEXT ONE IS MINE.',
       betweenUntouched: 'HAVEN\'T EVEN WARMED UP YET.',
-      loseQuote: 'GOOD FOOTWORK. YOU EARNED THAT ONE.'
+      loseQuote: 'IT TOOK YOU LONG ENOUGH'
     },
     jeff: {
-      name: 'JEFF', nickname: 'BACKWARDS',
-      hometown: 'NORTH POLE, AK', height: "5'8\"", weight: '155 LBS', age: '40', record: '21-5',
-      introQuote: 'HOPE YOU LIKE PEPPERMINT. THIS WILL STING.',
-      winQuote: 'SWEET VICTORY. LITERALLY.',
+      name: 'JEFF', nickname: 'Joe Cool',
+      hometown: 'COVENTRY, RI', height: "5'8\"", weight: '155 LBS', age: '40', record: '21-5',
+      introQuote: 'DO YOU REALLY THINK YOU HAVE A SHOT?',
+      winQuote: 'I WIN. AGAIN.',
       betweenWinning: 'FEELING MINTY FRESH OVER HERE!',
       betweenLosing: 'OW. OK. TIME FOR A COMEBACK.',
       betweenTied: 'NECK AND NECK. BRING IT.',
       betweenUntouched: 'COOL AS A CANDY CANE. NOT A SCRATCH!',
-      loseQuote: 'OW. OK. THAT WAS A REAL HOOK.'
+      loseQuote: 'OW. I SHOULD\'VE STUCK TO SKATING'
     },
     jeremy: {
       name: 'JEREMY', nickname: 'THE WALL',
@@ -85,10 +85,10 @@ window.XG_CONFIG = {
       betweenLosing: 'LUCKY ROUND. IT WILL NOT HAPPEN AGAIN.',
       betweenTied: 'DEAD EVEN. THE WALL DOES NOT MOVE.',
       betweenUntouched: 'NOT A MARK ON ME. THE WALL STANDS.',
-      loseQuote: 'MY SUNGLASSES... ARE YOU KIDDING ME?'
+      loseQuote: 'I\'M GOING OUT ON DISABILITY'
     },
     kevin: {
-      name: 'KEVIN', nickname: 'SMILEY',
+      name: 'KEVIN', nickname: 'COACH',
       hometown: 'MISTLETOE MEADOWS', height: "5'6\"", weight: '165 LBS', age: '45', record: '19-6',
       introQuote: 'I SMILE BECAUSE I KNOW HOW THIS ENDS. HEH.',
       winQuote: 'SMILE! YOU JUST GOT KNOCKED OUT!',
@@ -96,7 +96,7 @@ window.XG_CONFIG = {
       betweenLosing: 'STILL SMILING. MOSTLY. OW.',
       betweenTied: "SMILE! IT IS ANYBODY'S FIGHT!",
       betweenUntouched: 'STILL SMILING, NOT A HAIR OUT OF PLACE!',
-      loseQuote: 'STILL SMILING. MOSTLY.'
+      loseQuote: 'DR.GRANDE WAS RIGHT, I\'M TOO OLD FOR THIS'
     }
   },
 
