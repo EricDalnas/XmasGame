@@ -104,9 +104,9 @@ window.XG_CONFIG = {
       hometown: 'NORTH POLE VAULT', height: "5'2\"", weight: '95 LBS', age: '75', record: '99-0',
       introQuote: 'TIME FOR YOUR XMAS WITHDRAWAL... IF YOU CAN EARN IT!',
       winQuote: 'THE BANK IS CLOSED! BETTER LUCK NEXT CHRISTMAS!',
-      betweenWinning: 'STILL IN THE BLACK! NOT A DIME OUT OF PLACE.',
-      betweenLosing: 'HEY! WATCH THE CASH! THAT WAS FOR STOCKING STUFFERS!',
-      betweenTied: 'EVEN LEDGER. LET US SETTLE THIS ACCOUNT!',
+      betweenWinning: 'COME CLEAN MY HOUSE',
+      betweenLosing: 'HEY! WATCH THE CASH! THAT WAS FOR ...!',
+      betweenTied: 'I\'LL NEVER FINANCIALLY RECOVER FROM THIS!',
       betweenUntouched: 'ZERO WITHDRAWALS. MY VAULT IS AIRTIGHT!',
       loseQuote: 'FINE, TAKE THE CASH! MERRY CHRISTMAS!'
     }
