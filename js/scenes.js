@@ -452,7 +452,7 @@
       });
 
       // opponent trash talk in a speech box
-      const quote = XG.cfg('fighters.' + opp.id + '.introQuote', opp.tagline || '');
+      const quote = (me && XG.cfg('fighters.' + opp.id + '.introQuotes.' + me.id, '')) || XG.cfg('fighters.' + opp.id + '.introQuote', opp.tagline || '');
       // speech box moves down when the stats table grew
       const qy = 162 + extra;
       XG.rect(c, 8, qy, 240, 40 - extra, '#fff');
