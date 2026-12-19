@@ -45,11 +45,77 @@
   class Game {
     constructor() {
       this.roster = XG.ROSTER;
+      this.playable = this.roster.filter((c) => c.playable !== false);
       this.scene = 'title'; this.t = 0; this.sel = 0;
       this.player = null; this.opps = []; this.stage = 0; this.fight = null;
       this.snow = Array.from({ length: 70 }, () => ({ x: Math.random() * 256, y: Math.random() * 224, s: 0.3 + Math.random() * 0.9 }));
       this.confetti = [];
+      this.secretTaps = [];
+      this.testMe = 0;
+      this.testOpp = Math.max(0, this.roster.findIndex((c) => c.isBoss));
+      this.testRow = 0;
+      this.testSkipTape = false;
+      this.testReturnScene = 'title';
       XG.audio.music('xmas');
+      this.applyUrlParams();
+    }
+
+    findFighter(raw, list) {
+      if (!raw) return null;
+      const key = String(raw).trim().toLowerCase();
+      const target = key === 'boss' ? 'judy' : key;
+      const pool = list || this.roster;
+      return pool.find((c) => c.id.toLowerCase() === target || c.name.toLowerCase() === target) || null;
+    }
+
+    applyUrlParams() {
+      const params = new URLSearchParams(location.search);
+      if (params.get('test') === '1' || params.get('test') === 'true') {
+        this.openTestMenu('title');
+        return;
+      }
+      const oppParam = params.get('opp') || params.get('fight');
+      if (oppParam) {
+        const oppCh = this.findFighter(oppParam, this.roster);
+        const meCh = this.findFighter(params.get('me'), this.playable) || this.playable[0];
+        if (oppCh && meCh) {
+          const skip = params.get('skip') === '1' || params.get('skip') === 'true';
+          this.startDirectMatch(meCh, oppCh, skip);
+        }
+      }
+    }
+
+    openTestMenu(fromScene) {
+      this.testReturnScene = fromScene || this.scene || 'title';
+      this.testRow = 0;
+      this.secretTaps = [];
+      XG.audio.sfx('blip');
+      this.goto('test');
+    }
+
+    startDirectMatch(meCh, oppCh, skipTape) {
+      this.player = meCh;
+      this.opps = [oppCh];
+      this.stage = 0;
+      if (skipTape) {
+        this.fight = new XG.Fight(this, this.player, oppCh, 0, 1);
+        this.goto('fight');
+      } else {
+        this.goto('vs');
+        XG.audio.sfx('bell1');
+      }
+    }
+
+    checkSecretTap(tap) {
+      if (!tap || tap.y >= 50) return false;
+      const now = performance.now();
+      this.secretTaps = this.secretTaps.filter((ts) => now - ts < 3000);
+      this.secretTaps.push(now);
+      if (this.secretTaps.length >= 5) {
+        this.openTestMenu(this.scene);
+        return true;
+      }
+      return false;
     }
 
     goto(s) { this.scene = s; this.t = 0; XG.input.clear(); }
@@ -90,7 +156,13 @@
 
     // ------------------------------------------------------------------ title
     update_title() {
-      if (this.confirm()) { XG.audio.sfx('select'); this.goto('select'); }
+      if (XG.input.consume('secret', 0)) { this.openTestMenu('title'); return; }
+      const tap = XG.input.takeTap();
+      if (tap) {
+        if (tap.y < 50) { this.checkSecretTap(tap); return; }
+        XG.audio.sfx('select'); this.goto('select'); return;
+      }
+      if (XG.input.consume('confirm', 0)) { XG.audio.sfx('select'); this.goto('select'); }
     }
 
     sky(c) {
@@ -113,9 +185,9 @@
       XG.text(c, XG.cfg('title.line2', 'KNOCKOUT!!'), 128, 66 + bob, '#ffd23f', { scale: 4, align: 'center', outline: '#000' });
       XG.text(c, XG.cfg('title.subtitle', 'CHRISTMAS FIGHT NIGHT'), 128, 104, '#fff', { align: 'center', shadow: '#000' });
 
-      const n = this.roster.length, sc = n <= 4 ? 2 : 1, w = 26 * sc, gap = n <= 4 ? 8 : 4;
+      const n = this.playable.length, sc = n <= 4 ? 2 : 1, w = 26 * sc, gap = n <= 4 ? 8 : 4;
       const x0 = Math.round((256 - (n * w + (n - 1) * gap)) / 2);
-      this.roster.forEach((ch, i) => {
+      this.playable.forEach((ch, i) => {
         const y = 124 + Math.round(Math.sin(this.t * 0.08 + i) * 3);
         framedFace(c, ch.id, 'mini', x0 + i * (w + gap), y, sc);
         santaHat(c, x0 + i * (w + gap) - 2, y - 11, w + 4);
@@ -127,7 +199,7 @@
 
     // ----------------------------------------------------------------- select
     layout() {
-      const n = this.roster.length, rects = [];
+      const n = this.playable.length, rects = [];
       if (n <= 4) {
         const w = 56, h = 70, gap = 6, x0 = Math.round((256 - (n * w + (n - 1) * gap)) / 2);
         for (let i = 0; i < n; i++) rects.push({ x: x0 + i * (w + gap), y: 28, w, h, sc: 2 });
@@ -139,7 +211,8 @@
     }
 
     update_select() {
-      const I = XG.input, n = this.roster.length, cols = n <= 4 ? n : 8;
+      const I = XG.input, n = this.playable.length, cols = n <= 4 ? n : 8;
+      if (I.consume('secret', 0)) { this.openTestMenu('select'); return; }
       if (I.consume('left', 0)) { this.sel = (this.sel + n - 1) % n; XG.audio.sfx('blip'); }
       if (I.consume('right', 0)) { this.sel = (this.sel + 1) % n; XG.audio.sfx('blip'); }
       if (I.consume('up', 0) && this.sel - cols >= 0) { this.sel -= cols; XG.audio.sfx('blip'); }
@@ -148,18 +221,19 @@
       let pick = I.consume('confirm', 0);
       const tap = I.takeTap();
       if (tap) {
+        if (tap.y < 50 && this.checkSecretTap(tap)) return;
         const hit = this.layout().findIndex((r) => tap.x >= r.x && tap.x < r.x + r.w && tap.y >= r.y && tap.y < r.y + r.h);
         if (hit >= 0) { if (hit === this.sel) pick = true; else { this.sel = hit; XG.audio.sfx('blip'); } }
         else if (tap.y > 190) pick = true;
       }
-      if (pick) { XG.audio.sfx('select'); this.player = this.roster[this.sel]; this.startRun(); }
+      if (pick) { XG.audio.sfx('select'); this.player = this.playable[this.sel]; this.startRun(); }
     }
 
     draw_select(c) {
       this.sky(c); this.snowfall(c);
       XG.text(c, 'CHOOSE YOUR FIGHTER', 128, 8, '#fff', { scale: 2, align: 'center', outline: '#000' });
       const rects = this.layout();
-      this.roster.forEach((ch, i) => {
+      this.playable.forEach((ch, i) => {
         const r = rects[i], on = i === this.sel;
         XG.rect(c, r.x - 1, r.y - 1, r.w + 2, r.h + 2, on && blink(this.t, 8) ? '#ffd23f' : on ? '#ff3030' : '#4a4a6a');
         XG.rect(c, r.x, r.y, r.w, r.h, '#10102a');
@@ -168,7 +242,7 @@
         XG.text(c, ch.name, r.x + r.w / 2, r.y + r.h - 10, on ? '#ffd23f' : '#fff', { align: 'center' });
       });
 
-      const ch = this.roster[this.sel];
+      const ch = this.playable[this.sel];
       const py = 110;
       XG.rect(c, 6, py, 244, 96, 'rgba(0,0,0,0.55)');
       framedFace(c, ch.id, 'portrait', 14, py + 14, 1, '#ffd23f');
@@ -181,6 +255,120 @@
         for (let k = 0; k < 5; k++) XG.rect(c, 136 + k * 10, y, 8, 6, k < v ? '#ff5030' : '#333');
       });
       XG.text(c, XG.isTouch ? 'TAP A FIGHTER. TAP AGAIN TO PICK.' : 'ARROWS: MOVE   ENTER: PICK', 128, 210, '#fff', { align: 'center', shadow: '#000' });
+    }
+
+    // ----------------------------------------------------- secret test menu
+    update_test() {
+      const I = XG.input;
+      if (I.consume('secret', 0) || I.consume('pause', 0)) {
+        XG.audio.sfx('blip');
+        this.goto(this.testReturnScene || 'title');
+        return;
+      }
+      if (I.consume('up', 0)) { this.testRow = (this.testRow + 3) % 4; XG.audio.sfx('blip'); }
+      if (I.consume('down', 0)) { this.testRow = (this.testRow + 1) % 4; XG.audio.sfx('blip'); }
+      if (I.consume('left', 0)) {
+        if (this.testRow === 0) this.testMe = (this.testMe + this.playable.length - 1) % this.playable.length;
+        else if (this.testRow === 1) this.testOpp = (this.testOpp + this.roster.length - 1) % this.roster.length;
+        else if (this.testRow === 2) this.testSkipTape = !this.testSkipTape;
+        XG.audio.sfx('blip');
+      }
+      if (I.consume('right', 0)) {
+        if (this.testRow === 0) this.testMe = (this.testMe + 1) % this.playable.length;
+        else if (this.testRow === 1) this.testOpp = (this.testOpp + 1) % this.roster.length;
+        else if (this.testRow === 2) this.testSkipTape = !this.testSkipTape;
+        XG.audio.sfx('blip');
+      }
+      const tap = I.takeTap();
+      if (tap) {
+        // Row 0: YOU picker (y 44..88)
+        if (tap.y >= 44 && tap.y < 88) {
+          this.testRow = 0;
+          if (tap.x < 128) this.testMe = (this.testMe + this.playable.length - 1) % this.playable.length;
+          else this.testMe = (this.testMe + 1) % this.playable.length;
+          XG.audio.sfx('blip');
+          return;
+        }
+        // Row 1: VS picker (y 96..140)
+        if (tap.y >= 96 && tap.y < 140) {
+          this.testRow = 1;
+          if (tap.x < 128) this.testOpp = (this.testOpp + this.roster.length - 1) % this.roster.length;
+          else this.testOpp = (this.testOpp + 1) % this.roster.length;
+          XG.audio.sfx('blip');
+          return;
+        }
+        // Row 2: TAPE toggle (y 148..170)
+        if (tap.y >= 148 && tap.y < 170) {
+          this.testRow = 2;
+          this.testSkipTape = !this.testSkipTape;
+          XG.audio.sfx('blip');
+          return;
+        }
+        // Row 3: FIGHT! button (left) / BACK button (right) (y 176..204)
+        if (tap.y >= 176 && tap.y < 208) {
+          if (tap.x < 164) {
+            XG.audio.sfx('select');
+            this.startDirectMatch(this.playable[this.testMe], this.roster[this.testOpp], this.testSkipTape);
+          } else {
+            XG.audio.sfx('blip');
+            this.goto(this.testReturnScene || 'title');
+          }
+          return;
+        }
+      }
+      if (I.consume('confirm', 0)) {
+        if (this.testRow === 2) { this.testSkipTape = !this.testSkipTape; XG.audio.sfx('blip'); }
+        else {
+          XG.audio.sfx('select');
+          this.startDirectMatch(this.playable[this.testMe], this.roster[this.testOpp], this.testSkipTape);
+        }
+      }
+    }
+
+    draw_test(c) {
+      XG.rect(c, 0, 0, 256, 224, '#09091e');
+      XG.rect(c, 4, 4, 248, 216, '#ffd23f');
+      XG.rect(c, 6, 6, 244, 212, '#101032');
+      XG.text(c, 'SECRET TEST MATCH', 128, 13, '#ffd23f', { scale: 2, align: 'center', outline: '#000' });
+      XG.text(c, 'PICK ANY MATCHUP TO TEST', 128, 31, '#9ab0ff', { align: 'center' });
+
+      const me = this.playable[this.testMe];
+      const opp = this.roster[this.testOpp];
+
+      // Helper for fighter row
+      const drawRow = (rowIdx, y, label, ch, accent) => {
+        const on = this.testRow === rowIdx;
+        XG.rect(c, 12, y, 232, 42, on ? '#ffd23f' : '#3a3a6a');
+        XG.rect(c, 14, y + 2, 228, 38, '#161642');
+        XG.text(c, label, 20, y + 16, accent, { scale: 1, outline: '#000' });
+        XG.text(c, '<', 62, y + 13, on ? '#ffd23f' : '#8a8aa0', { scale: 2 });
+        framedFace(c, ch.id, 'mini', 78, y + 8, 1, accent);
+        XG.text(c, ch.name + (ch.isBoss ? ' (BOSS)' : ''), 114, y + 10, '#fff', { scale: 1, outline: '#000' });
+        XG.text(c, '"' + ch.nickname + '"', 114, y + 22, '#ffd23f');
+        XG.text(c, '>', 226, y + 13, on ? '#ffd23f' : '#8a8aa0', { scale: 2 });
+      };
+
+      drawRow(0, 44, 'YOU', me, '#4dff6a');
+      drawRow(1, 96, 'VS', opp, '#ff5050');
+
+      // Row 2: Tale of the Tape toggle
+      const on2 = this.testRow === 2;
+      XG.rect(c, 12, 148, 232, 20, on2 ? '#ffd23f' : '#3a3a6a');
+      XG.rect(c, 14, 150, 228, 16, '#161642');
+      XG.text(c, 'TALE OF THE TAPE:', 20, 155, '#cfd8ff');
+      XG.text(c, this.testSkipTape ? '< SKIP TO RING >' : '< SHOW INTRO >', 236, 155, this.testSkipTape ? '#4dd0ff' : '#4dff6a', { align: 'right' });
+
+      // Row 3: FIGHT! and BACK buttons
+      const on3 = this.testRow === 3;
+      XG.rect(c, 12, 176, 146, 26, on3 && blink(this.t, 12) ? '#fff' : '#ffd23f');
+      XG.rect(c, 14, 178, 142, 22, '#c82020');
+      XG.text(c, 'FIGHT!', 85, 182, '#fff', { scale: 2, align: 'center', outline: '#000' });
+
+      XG.rect(c, 168, 176, 76, 26, '#5a5a8a');
+      XG.rect(c, 170, 178, 72, 22, '#24244a');
+      XG.text(c, 'BACK', 206, 185, '#cfd8ff', { align: 'center' });
+
+      XG.text(c, XG.isTouch ? 'TAP ROWS TO PICK - TAP FIGHT!' : 'ARROWS: PICK  ENTER: FIGHT  ESC: BACK', 128, 208, '#8a8aa0', { align: 'center' });
     }
 
     // ------------------------------------------------- vs (Tale of the Tape)
@@ -209,7 +397,7 @@
       }
 
       const bouts = XG.cfg('bouts', []);
-      const boutTitle = bouts[this.stage] || ('BOUT ' + (this.stage + 1));
+      const boutTitle = (opp.isBoss && this.opps.length === 1) ? (bouts[bouts.length - 1] || 'FINAL BOSS') : (bouts[this.stage] || ('BOUT ' + (this.stage + 1)));
       fitText(c, boutTitle, 128, 9, '#ffd23f', 2, 236);
 
       // portraits slide in from the sides

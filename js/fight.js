@@ -175,7 +175,7 @@
       this.pDmgTaken = 0; this.oDmgTaken = 0; // total HP lost over the whole match (healing doesn't erase it)
       this.cornerTap = false;
       this.mode = 'intro'; this.modeT = 0; this.frame = 0;
-      this.fx = []; this.pops = []; this.flashes = []; this.shake = 0; this.hitstop = 0;
+      this.fx = []; this.pops = []; this.flashes = []; this.bills = []; this.shake = 0; this.hitstop = 0;
       this.pPts = 0; this.oPts = 0; this.pDowns = 0; this.oDowns = 0;
       this.paused = false; this.result = null; this.done = false;
       this.count = 0; this.countT = 0; this.riseAt = 0; this.getup = 0; this.getupNeed = 0; this.lagO = 1; this.lagP = 1;
@@ -187,6 +187,24 @@
     spark(kind, x, y) { this.fx.push({ kind, x, y, t: 0 }); }
     crowdFlash(n) {
       for (let i = 0; i < n; i++) this.flashes.push({ x: XG.randInt(8, 246), y: XG.randInt(46, 100), t: 0 });
+    }
+    spawnBills(x, y, count, big) {
+      for (let i = 0; i < count; i++) {
+        const ang = -Math.PI * (0.12 + Math.random() * 0.76);
+        const spd = (big ? 1.8 : 1.2) + Math.random() * (big ? 2.4 : 1.7);
+        this.bills.push({
+          x: x + XG.randInt(-10, 10),
+          y: y + XG.randInt(-8, 8),
+          vx: Math.cos(ang) * spd + (Math.random() - 0.5) * (big ? 1.6 : 0.9),
+          vy: Math.sin(ang) * spd - (big ? 1.0 : 0.4),
+          phase: Math.random() * Math.PI * 2,
+          freq: 0.1 + Math.random() * 0.08,
+          amp: 0.55 + Math.random() * 0.75,
+          spin: XG.randInt(0, 2),
+          t: 0,
+          maxT: XG.randInt(75, 118)
+        });
+      }
     }
 
     update() {
@@ -202,6 +220,15 @@
       this.fx.forEach((f) => f.t++); this.fx = this.fx.filter((f) => f.t < 14);
       this.pops.forEach((p) => p.t++); this.pops = this.pops.filter((p) => p.t < 40);
       this.flashes.forEach((f) => f.t++); this.flashes = this.flashes.filter((f) => f.t < 6);
+      this.bills.forEach((b) => {
+        b.t++;
+        b.vx *= 0.96;
+        b.vy = Math.min(1.55, b.vy + 0.055);
+        b.phase += b.freq;
+        b.x += b.vx + Math.sin(b.phase) * b.amp;
+        b.y += b.vy;
+      });
+      this.bills = this.bills.filter((b) => b.t < b.maxT && b.y < XG.H + 10);
       if (Math.random() < 0.03) this.crowdFlash(1);
 
       const P = this.player, O = this.opp;
@@ -304,6 +331,7 @@
       this.oDowns++; this.oDownsTotal++; this.pPts += 10;
       this.shake = 16; this.crowdFlash(8);
       XG.audio.sfx('knockdown');
+      if (O.ch.cashOnHit) this.spawnBills(128, 108, 22, true);
       if (this.oDowns >= 3) { this.finish('TKO', true); return; }
       this.count = 0; this.countT = 0;
       this.riseAt = this.oDowns === 1 ? XG.randInt(4, 7) : XG.randInt(7, 10);
@@ -351,14 +379,17 @@
           break;
         case 'hit':
           XG.audio.sfx('hit'); this.hitstop = 3; P.hearts = Math.min(30, P.hearts + 1); this.pPts++; this.spark('hit', x, y); this.popup('-' + Math.round(res.dmg), x, y - 16, '#fff', 2);
+          if (O.ch.cashOnHit) this.spawnBills(x, y, XG.randInt(5, 8), false);
           break;
         case 'counter':
           XG.audio.sfx('counter'); XG.audio.sfx('star'); this.hitstop = 6; this.pPts += 2;
           P.stars = Math.min(3, P.stars + 1); this.spark('big', x, y); this.popup('COUNTER!', 128, 50, '#ffd23f'); this.crowdFlash(3);
+          if (O.ch.cashOnHit) this.spawnBills(x, y, XG.randInt(14, 18), true);
           break;
         case 'upper':
           XG.audio.sfx('hit'); XG.audio.sfx('knockdown'); this.hitstop = 8; this.shake = 12; this.pPts += 4;
           this.spark('big', x, y); this.popup('STAR PUNCH!', 128, 50, '#4dd0ff'); this.crowdFlash(6);
+          if (O.ch.cashOnHit) this.spawnBills(x, y, XG.randInt(16, 20), true);
           break;
       }
       if ((res.r === 'hit' || res.r === 'counter' || res.r === 'upper') && O.hp <= 0) this.oppDown();
@@ -413,6 +444,7 @@
 
       O.drawStrike(ctx);
       this.drawFx(ctx);
+      this.drawBills(ctx);
       ctx.restore();
 
       this.drawHud(ctx);
@@ -495,6 +527,36 @@
         }
       });
       this.pops.forEach((p) => XG.text(c, p.text, p.x, p.y - Math.floor(p.t / 4), p.color, { scale: p.scale, align: 'center', outline: '#000' }));
+    }
+
+    drawBills(c) {
+      this.bills.forEach((b) => {
+        // Blink gently during the last 14 frames before fading out
+        if (b.maxT - b.t < 14 && (b.t & 2)) return;
+        const x = Math.round(b.x), y = Math.round(b.y);
+        const frame = (Math.floor(b.t / 6) + b.spin) % 3;
+        if (frame === 0) {
+          // Flat 12x6 retro pixel dollar bill
+          XG.rect(c, x - 6, y - 3, 12, 6, '#0d4018');
+          XG.rect(c, x - 5, y - 2, 10, 4, '#38c452');
+          XG.rect(c, x - 4, y - 1, 2, 2, '#98f5a8');
+          XG.rect(c, x + 2, y - 1, 2, 2, '#98f5a8');
+          XG.rect(c, x - 1, y - 2, 2, 4, '#1b6e2c');
+          XG.rect(c, x - 1, y - 1, 2, 2, '#e8ffe8');
+        } else if (frame === 1) {
+          // Tilted fluttering pixel bill
+          XG.rect(c, x - 5, y - 4, 7, 4, '#0d4018');
+          XG.rect(c, x - 2, y - 1, 7, 4, '#0d4018');
+          XG.rect(c, x - 4, y - 3, 5, 2, '#38c452');
+          XG.rect(c, x - 1, y, 5, 2, '#38c452');
+          XG.rect(c, x - 1, y - 2, 2, 3, '#e8ffe8');
+        } else {
+          // Edge-on tumbling bill
+          XG.rect(c, x - 5, y - 2, 10, 4, '#0d4018');
+          XG.rect(c, x - 4, y - 1, 8, 2, '#5ae070');
+          XG.rect(c, x - 1, y - 1, 2, 2, '#e8ffe8');
+        }
+      });
     }
 
     drawHud(c) {

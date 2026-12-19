@@ -150,7 +150,13 @@
         jobs.push(loadImg('assets/faces/' + ch.id + '_' + k + '.png').then((im) => { XG.assets.faces[ch.id][k] = im; })));
     });
     const sheets = [['boxer', 'boxer.png'], ['boxerFront', 'boxer_front.png']];
-    roster.forEach((ch) => { if (ch.backSprite) sheets.push([ch.backSprite, ch.backSprite + '.png']); });
+    roster.forEach((ch) => {
+      if (ch.backSprite) sheets.push([ch.backSprite, ch.backSprite + '.png']);
+      if (ch.customSprite) {
+        sheets.push([ch.customSprite, ch.customSprite + '.png']);
+        sheets.push([ch.customSprite + 'Front', ch.customSprite + '_front.png']);
+      }
+    });
     sheets.forEach(([k, file]) =>
       jobs.push(loadImg('assets/sprites/' + file).then((im) => { XG.assets.sprites[k] = im; })));
     return Promise.all(jobs);

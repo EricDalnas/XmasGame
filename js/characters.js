@@ -62,6 +62,18 @@
         hp: 85, speed: 1.05, power: 0.85, rest: [36, 62], guardFirst: 'head',
         moves: ['jabL', 'jabR', 'taunt', 'jabL', 'hookR', 'jabR']
       }
+    },
+    {
+      id: 'judy', name: 'JUDY', nickname: 'THE BANK', tier: 5,
+      playable: false, isBoss: true, cashOnHit: true, customSprite: 'santa_boss',
+      tagline: 'SANTA SUIT ON. CASH READY TO FLY.',
+      skin: '#f0b890', skinShade: '#c48660', trunks: '#c82020', trim: '#ffffff', gloves: '#d62828',
+      eyes: { y: 0.48, xl: 0.36, xr: 0.65 },
+      stats: { power: 5, speed: 4, chin: 5 },
+      fighter: {
+        hp: 130, speed: 0.88, power: 1.2, rest: [26, 46], guardFirst: 'head',
+        moves: ['jabL', 'hookR', 'bodyL', 'upper', 'hayR', 'taunt', 'jabR', 'hookL', 'hayL']
+      }
     }
   ];
 
