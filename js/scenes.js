@@ -56,6 +56,9 @@
       this.testRow = 0;
       this.testSkipTape = false;
       this.testReturnScene = 'title';
+      this.fromTest = false;   // true while playing a Free Play match, so the end screens can go back to the Free Play picker
+      this.titleSel = 0;       // title screen menu: 0 = PLAY CIRCUIT, 1 = FREE PLAY
+      this.overSel = 0;        // defeat screen menu: 0 = REMATCH, 1 = TITLE
       XG.audio.music('xmas');
       this.applyUrlParams();
     }
@@ -70,7 +73,8 @@
 
     applyUrlParams() {
       const params = new URLSearchParams(location.search);
-      if (params.get('test') === '1' || params.get('test') === 'true') {
+      const freePlay = params.get('freeplay');
+      if (params.get('test') === '1' || params.get('test') === 'true' || freePlay === '1' || freePlay === 'true') {
         this.openTestMenu('title');
         return;
       }
@@ -94,6 +98,7 @@
     }
 
     startDirectMatch(meCh, oppCh, skipTape) {
+      this.fromTest = true;
       this.player = meCh;
       this.opps = [oppCh];
       this.stage = 0;
@@ -126,6 +131,7 @@
     }
 
     startRun() {
+      this.fromTest = false;
       this.opps = this.roster.filter((c) => c !== this.player).sort((a, b) => a.tier - b.tier);
       this.stage = 0;
       this.goto('vs');
@@ -142,7 +148,7 @@
       if (win) {
         if (this.stage + 1 >= this.opps.length) { this.goto('champion'); XG.audio.music('xmas'); }
         else { this.stage++; this.goto('vs'); XG.audio.sfx('bell1'); }
-      } else { this.goto('gameover'); }
+      } else { this.overSel = 0; this.goto('gameover'); }
       this.fight = null;
     }
 
@@ -155,14 +161,37 @@
     draw(c) { this['draw_' + this.scene](c); }
 
     // ------------------------------------------------------------------ title
+    // Two buttons: PLAY CIRCUIT (top, selected first) and FREE PLAY.
+    titleButtons() {
+      return [
+        { x: 8, y: 199, w: 117, h: 22, label: XG.cfg('title.circuit', 'PLAY CIRCUIT') },
+        { x: 131, y: 199, w: 117, h: 22, label: XG.cfg('title.freePlay', 'FREE PLAY') }
+      ];
+    }
+
+    chooseTitle(i) {
+      this.titleSel = i;
+      if (i === 1) { this.openTestMenu('title'); return; }
+      XG.audio.sfx('select');
+      this.goto('select');
+    }
+
     update_title() {
       if (XG.input.consume('secret', 0)) { this.openTestMenu('title'); return; }
-      const tap = XG.input.takeTap();
-      if (tap) {
-        if (tap.y < 50) { this.checkSecretTap(tap); return; }
-        XG.audio.sfx('select'); this.goto('select'); return;
+      const I = XG.input;
+      if (I.consume('up', 0) || I.consume('down', 0) || I.consume('left', 0) || I.consume('right', 0)) {
+        this.titleSel = 1 - this.titleSel;
+        XG.audio.sfx('blip');
       }
-      if (XG.input.consume('confirm', 0)) { XG.audio.sfx('select'); this.goto('select'); }
+      const tap = I.takeTap();
+      if (tap) {
+        if (tap.y < 50 && this.checkSecretTap(tap)) return;
+        const hit = this.titleButtons().findIndex((b) => tap.x >= b.x - 4 && tap.x < b.x + b.w + 4 && tap.y >= b.y - 2 && tap.y < b.y + b.h + 2);
+        if (hit >= 0) this.chooseTitle(hit);
+        // a tap that misses both buttons does nothing, so a near-miss on FREE PLAY can't start the circuit
+        return;
+      }
+      if (I.consume('confirm', 0)) this.chooseTitle(this.titleSel);
     }
 
     sky(c) {
@@ -193,8 +222,15 @@
         santaHat(c, x0 + i * (w + gap) - 2, y - 11, w + 4);
       });
       XG.text(c, XG.cfg('title.tagline', 'NO CONTINUES!'), 128, 186, '#ff5050', { align: 'center', outline: '#000' });
-      if (blink(this.t, 28)) XG.text(c, XG.isTouch ? XG.cfg('title.touchPrompt', 'TAP TO START') : XG.cfg('title.prompt', 'PRESS ENTER'), 128, 206, '#1a1a40', { scale: 2, align: 'center' });
-      XG.text(c, 'M: MUTE', 4, 214, '#8a8aa0');
+      if (!XG.isTouch) XG.text(c, 'M: MUTE', 4, 6, '#8a8aa0');
+
+      this.titleButtons().forEach((b, i) => {
+        const on = i === this.titleSel;
+        XG.rect(c, b.x, b.y, b.w, b.h, on ? (blink(this.t, 10) ? '#fff' : '#ffd23f') : '#4a4a7a');
+        XG.rect(c, b.x + 2, b.y + 2, b.w - 4, b.h - 4, on ? (i === 0 ? '#1f7a2a' : '#1f4a8a') : '#10102a');
+        XG.text(c, b.label, b.x + b.w / 2 + (on ? 4 : 0), b.y + 8, on ? '#fff' : '#a0a0c0', { scale: 1, align: 'center', outline: '#000' });
+        if (on) XG.text(c, '>', b.x + 7, b.y + 8, '#ffd23f');
+      });
     }
 
     // ----------------------------------------------------------------- select
@@ -257,7 +293,7 @@
       XG.text(c, XG.isTouch ? 'TAP A FIGHTER. TAP AGAIN TO PICK.' : 'ARROWS: MOVE   ENTER: PICK', 128, 210, '#fff', { align: 'center', shadow: '#000' });
     }
 
-    // ----------------------------------------------------- secret test menu
+    // ------------------------------------------------- free play matchup picker
     update_test() {
       const I = XG.input;
       if (I.consume('secret', 0) || I.consume('pause', 0)) {
@@ -329,8 +365,8 @@
       XG.rect(c, 0, 0, 256, 224, '#09091e');
       XG.rect(c, 4, 4, 248, 216, '#ffd23f');
       XG.rect(c, 6, 6, 244, 212, '#101032');
-      XG.text(c, 'SECRET TEST MATCH', 128, 13, '#ffd23f', { scale: 2, align: 'center', outline: '#000' });
-      XG.text(c, 'PICK ANY MATCHUP TO TEST', 128, 31, '#9ab0ff', { align: 'center' });
+      fitText(c, XG.cfg('freePlay.title', 'FREE PLAY'), 128, 13, '#ffd23f', 2, 236);
+      fitText(c, XG.cfg('freePlay.subtitle', 'PICK ANY MATCHUP'), 128, 31, '#9ab0ff', 1, 236);
 
       const me = this.playable[this.testMe];
       const opp = this.roster[this.testOpp];
@@ -478,20 +514,65 @@
     draw_fight(c) { this.fight.draw(c); }
 
     // --------------------------------------------------------------- game over
-    update_gameover() { if (this.t > 40 && this.confirm()) { XG.audio.sfx('select'); this.goto('title'); XG.audio.music('xmas'); } }
+    // Two buttons: REMATCH (left, selected first) and TITLE (right).
+    gameOverButtons() {
+      return [
+        { x: 16, y: 172, w: 108, h: 28, label: XG.cfg('gameOver.rematch', 'REMATCH') },
+        { x: 132, y: 172, w: 108, h: 28, label: this.fromTest ? XG.cfg('freePlay.quit', 'FREE PLAY') : XG.cfg('gameOver.quit', 'TITLE') }
+      ];
+    }
+
+    update_gameover() {
+      if (this.t <= 30) { XG.input.clear(); return; }   // ignore leftover presses from the fight
+      const I = XG.input;
+      if (I.consume('left', 0) || I.consume('up', 0)) { this.overSel = 0; XG.audio.sfx('blip'); }
+      if (I.consume('right', 0) || I.consume('down', 0)) { this.overSel = 1; XG.audio.sfx('blip'); }
+      let pick = I.consume('confirm', 0) ? this.overSel : -1;
+      const tap = I.takeTap();
+      if (tap) {
+        const hit = this.gameOverButtons().findIndex((b) => tap.x >= b.x - 4 && tap.x < b.x + b.w + 4 && tap.y >= b.y - 6 && tap.y < b.y + b.h + 6);
+        if (hit >= 0) { this.overSel = hit; pick = hit; }
+      }
+      if (pick === 0) this.rematch();
+      else if (pick === 1) {
+        XG.audio.sfx('select');
+        if (this.fromTest) this.openTestMenu('title');
+        else { this.goto('title'); this.titleSel = 0; }
+        XG.audio.music('xmas');
+      }
+    }
+
+    // Fight the same opponent again. player, opps and stage stay as they are, so winning
+    // the rematch carries on to the next fighter in the circuit. Skips the Tale of the Tape.
+    rematch() {
+      XG.audio.sfx('select');
+      this.fight = new XG.Fight(this, this.player, this.opps[this.stage], this.stage, this.opps.length);
+      this.goto('fight');
+    }
 
     draw_gameover(c) {
       const opp = this.opps[this.stage];
       XG.rect(c, 0, 0, 256, 224, '#1a0608');
       for (let y = 0; y < 224; y += 4) XG.rect(c, 0, y, 256, 1, '#240a0e');
-      XG.text(c, XG.cfg('gameOver.headline', 'GAME OVER'), 128, 24, '#ff3030', { scale: 4, align: 'center', outline: '#000' });
+      XG.text(c, XG.cfg('gameOver.headline', 'GAME OVER'), 128, 10, '#ff3030', { scale: 3, align: 'center', outline: '#000' });
       // the opponent who beat you, shown as beat up as he actually was
       const lf = this.lastFight && this.lastFight.oppId === opp.id ? this.lastFight : null;
-      framedFace(c, opp.id, 'portrait', 96, 76, 1, '#ff5050', lf ? lf.opp : 'clean');
-      XG.text(c, XG.fill(XG.cfg('gameOver.beatenBy', 'BEATEN BY {OPPONENT}'), { OPPONENT: opp.name }), 128, 152, '#fff', { scale: 2, align: 'center', shadow: '#000' });
-      XG.text(c, XG.fill(XG.cfg('gameOver.fightsWon', 'FIGHTS WON: {WON}/{TOTAL}'), { WON: this.stage, TOTAL: this.opps.length }), 128, 174, '#ffd23f', { align: 'center' });
-      XG.text(c, XG.cfg('gameOver.note', 'NO CONTINUES. START OVER!'), 128, 186, '#ff8080', { align: 'center' });
-      if (this.t > 40 && blink(this.t, 28)) XG.text(c, XG.isTouch ? 'TAP TO RETURN' : 'PRESS ENTER', 128, 206, '#fff', { align: 'center' });
+      framedFace(c, opp.id, 'portrait', 96, 40, 1, '#ff5050', lf ? lf.opp : 'clean');
+      XG.text(c, XG.fill(XG.cfg('gameOver.beatenBy', 'BEATEN BY {OPPONENT}'), { OPPONENT: opp.name }), 128, 112, '#fff', { scale: 2, align: 'center', shadow: '#000' });
+      XG.text(c, XG.fill(XG.cfg('gameOver.fightsWon', 'FIGHTS WON: {WON}/{TOTAL}'), { WON: this.stage, TOTAL: this.opps.length }), 128, 134, '#ffd23f', { align: 'center' });
+      XG.text(c, XG.cfg('gameOver.note', 'REMATCH AND KEEP GOING!'), 128, 148, '#ff8080', { align: 'center' });
+
+      this.gameOverButtons().forEach((b, i) => {
+        const on = i === this.overSel;
+        XG.rect(c, b.x, b.y, b.w, b.h, on ? (blink(this.t, 10) ? '#fff' : '#ffd23f') : '#5a3a3a');
+        XG.rect(c, b.x + 2, b.y + 2, b.w - 4, b.h - 4, on ? (i === 0 ? '#1f7a2a' : '#3a1a20') : '#1a0a0e');
+        XG.text(c, b.label, b.x + b.w / 2 + (on ? 4 : 0), b.y + 7, on ? '#fff' : '#a08080', { scale: 2, align: 'center', outline: '#000' });
+        if (on) XG.text(c, '>', b.x + 10, b.y + 7, '#ffd23f', { scale: 2 });
+      });
+      if (this.t > 30) { const hint = this.fromTest
+        ? (XG.isTouch ? XG.cfg('freePlay.touchHint', 'TAP REMATCH OR FREE PLAY') : XG.cfg('gameOver.hint', 'ARROWS: CHOOSE   ENTER: OK'))
+        : (XG.isTouch ? XG.cfg('gameOver.touchHint', 'TAP REMATCH OR TITLE') : XG.cfg('gameOver.hint', 'ARROWS: CHOOSE   ENTER: OK'));
+      XG.text(c, hint, 128, 208, '#cfd8ff', { align: 'center' }); }
     }
 
     // ---------------------------------------------------------------- champion
@@ -499,7 +580,13 @@
       if (this.t % 3 === 0) this.confetti.push({ x: Math.random() * 256, y: -4, vy: 0.6 + Math.random() * 1.2, col: ['#ff3030', '#ffd23f', '#2fbf4f', '#4dd0ff', '#fff'][XG.randInt(0, 4)] });
       this.confetti.forEach((p) => { p.y += p.vy; });
       this.confetti = this.confetti.filter((p) => p.y < 226);
-      if (this.t > 90 && this.confirm()) { XG.audio.sfx('select'); this.goto('title'); XG.audio.music('xmas'); }
+      if (this.t > 90 && this.confirm()) {
+        XG.audio.sfx('select');
+        // a Free Play win goes back to the Free Play picker; the circuit goes back to the title
+        if (this.fromTest) this.openTestMenu('title');
+        else { this.goto('title'); this.titleSel = 0; }
+        XG.audio.music('xmas');
+      }
     }
 
     draw_champion(c) {

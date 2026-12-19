@@ -103,7 +103,15 @@
     knockdown: () => { noise(0.4, { freq: 300, vol: 0.9 }); tone(90, 0.4, { slide: -60, vol: 0.5 }); },
     count: () => tone(440, 0.1, { vol: 0.25 }),
     getup: () => [330, 440, 660].forEach((f, i) => tone(f, 0.08, { vol: 0.2, delay: i * 0.05 })),
-    ko: () => [523, 392, 330, 262, 196].forEach((f, i) => tone(f, 0.18, { type: 'triangle', vol: 0.35, delay: i * 0.15 }))
+    ko: () => [523, 392, 330, 262, 196].forEach((f, i) => tone(f, 0.18, { type: 'triangle', vol: 0.35, delay: i * 0.15 })),
+    // signature special move telegraphs
+    spCrown: () => { tone(392, 0.12, { vol: 0.22 }); tone(523, 0.12, { vol: 0.22, delay: 0.12 }); tone(784, 0.3, { vol: 0.24, delay: 0.24 }); },
+    spFrost: () => [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, 0.07, { type: 'triangle', vol: 0.22, delay: i * 0.045 })),
+    spWall: () => { tone(70, 0.45, { type: 'sawtooth', slide: 40, vol: 0.35 }); noise(0.4, { freq: 250, vol: 0.35 }); },
+    spTrick: () => { tone(880, 0.07, { vol: 0.2 }); tone(1175, 0.09, { vol: 0.2, delay: 0.08 }); },
+    spSnap: () => tone(1760, 0.05, { vol: 0.18 }),
+    spCash: () => { tone(1976, 0.06, { vol: 0.2 }); tone(2637, 0.14, { vol: 0.22, delay: 0.06 }); noise(0.12, { filter: 'highpass', freq: 4000, vol: 0.08, delay: 0.06 }); },
+    bounce: () => { tone(1200, 0.05, { vol: 0.2 }); tone(800, 0.08, { vol: 0.2, delay: 0.05 }); tone(1200, 0.06, { vol: 0.15, delay: 0.12 }); }
   };
 
   function note(t, f, d, type, vol) {

@@ -374,6 +374,9 @@
       this.oDmgTaken += Math.max(0, hpBefore - Math.max(0, O.hp));
       const x = pt.x + XG.randInt(-6, 6), y = pt.y;
       switch (res.r) {
+        case 'bounce':
+          XG.audio.sfx('bounce'); P.hearts = Math.max(0, P.hearts - 1); this.spark('guard', x, y); this.popup('BOUNCED!', x, y - 16, '#ffb060');
+          break;
         case 'guard':
           XG.audio.sfx('guard'); P.hearts = Math.max(0, P.hearts - 1); this.spark('guard', x, y); this.popup('BLOCKED', x, y - 16, '#cfd8dc');
           break;
@@ -385,6 +388,7 @@
           XG.audio.sfx('counter'); XG.audio.sfx('star'); this.hitstop = 6; this.pPts += 2;
           P.stars = Math.min(3, P.stars + 1); this.spark('big', x, y); this.popup('COUNTER!', 128, 50, '#ffd23f'); this.crowdFlash(3);
           if (O.ch.cashOnHit) this.spawnBills(x, y, XG.randInt(14, 18), true);
+          if (O.ch.cashOnHit && res.special) this.spawnBills(128, 100, 14, true);
           break;
         case 'upper':
           XG.audio.sfx('hit'); XG.audio.sfx('knockdown'); this.hitstop = 8; this.shake = 12; this.pPts += 4;
@@ -400,10 +404,16 @@
       const P = this.player;
       if (this.mode !== 'fight' || P.state === 'down') return 'none';
       // Quick punches can be dodged either way; big swings (hooks, haymakers) only by moving away from the fist.
+      // Special moves say how to avoid them: 'either', 'away' or 'duck' (hold DOWN).
       const swing = m.kind === 'hook' || m.kind === 'hay';
-      const need = !swing ? null : m.side === 'L' ? 'right' : 'left';
-      if (P.avoiding() && (need === null || P.dodgeDir === need)) { this.popup('DODGED!', 128, 146, '#4dff6a'); return 'dodged'; }
-      if (P.avoiding()) this.popup('WRONG WAY!', 128, 146, '#ff8080');
+      const how = m.dodge || (swing ? 'away' : 'either');
+      if (how === 'duck') {
+        if (P.blocking && P.state === 'idle') { this.popup('DUCKED!', 128, 146, '#4dff6a'); XG.audio.sfx('whoosh'); return 'dodged'; }
+      } else {
+        const need = how === 'either' ? null : m.side === 'L' ? 'right' : 'left';
+        if (P.avoiding() && (need === null || P.dodgeDir === need)) { this.popup('DODGED!', 128, 146, '#4dff6a'); return 'dodged'; }
+        if (P.avoiding()) this.popup('WRONG WAY!', 128, 146, '#ff8080');
+      }
 
       const px = 128 + Math.round(P.offX), py = 170;
       if (P.blocking && P.state === 'idle') {
@@ -420,6 +430,16 @@
       XG.audio.sfx('hurt'); this.spark('big', px, py);
       if (P.hp <= 0) this.playerDown();
       return 'hit';
+    }
+
+    // The player cleanly dodged (or ducked) every punch of a special move.
+    specialDodged(opp, def) {
+      this.popup('OPEN!', 128, 58, '#4dff6a', 2);
+      if (def.dodgeStar) {
+        this.player.stars = Math.min(3, this.player.stars + 1);
+        XG.audio.sfx('star');
+      }
+      if (opp.ch.cashOnHit) this.spawnBills(128, 108, 22, true);
     }
 
     // ----------------------------------------------------------------------------------------- draw
@@ -443,12 +463,14 @@
       blit(ctx, this.layerP, P.tint());
 
       O.drawStrike(ctx);
+      this.drawSpecialFx(ctx);
       this.drawFx(ctx);
       this.drawBills(ctx);
       ctx.restore();
 
       this.drawHud(ctx);
       this.drawBanner(ctx);
+      this.drawSpecialBanner(ctx);
     }
 
     // ---------------------------------------------------------------- Santa referee
@@ -513,6 +535,34 @@
       XG.rect(c, x, y, w, h, '#fff');
       XG.rect(c, cx - 2, y + h, 4, 3, '#000'); XG.rect(c, cx - 1, y + h, 2, 2, '#fff'); // tail
       lines.forEach((l, i) => XG.text(c, l, x + w / 2, y + 3 + i * 9, '#10103a', { align: 'center' }));
+    }
+
+    // Sparkles around the opponent while he telegraphs his special move, in the special's colour.
+    drawSpecialFx(c) {
+      const O = this.opp;
+      if (!O.sp || (O.state !== 'windup' && O.state !== 'spGap')) return;
+      const col = O.sp.def.color;
+      for (let k = 0; k < 8; k++) {
+        const a = O.anim * 0.11 + k * 0.785;
+        const r = 44 + ((O.anim * 2 + k * 9) % 14);
+        const x = Math.round(128 + Math.cos(a) * r), y = Math.round(118 + Math.sin(a) * r * 0.8);
+        XG.rect(c, x - 1, y, 3, 1, col); XG.rect(c, x, y - 1, 1, 3, '#fff');
+      }
+    }
+
+    // Arcade banner with the special move's name, just under the HUD, while the special is going.
+    drawSpecialBanner(c) {
+      const O = this.opp;
+      if (!O.bannerT || !O.bannerText || this.mode !== 'fight') return;
+      if (O.bannerT < 6 && O.bannerT % 2) return;   // quick flicker as it appears
+      const text = O.bannerText;
+      const w = XG.textWidth(text, 2) + 12;
+      const x = Math.round(128 - w / 2), y = 46;
+      const col = O.sp ? O.sp.def.color : '#ffd23f';
+      XG.rect(c, x - 1, y - 1, w + 2, 20, '#000');
+      XG.rect(c, x, y, w, 18, '#10103a');
+      XG.rect(c, x, y, w, 2, col); XG.rect(c, x, y + 16, w, 2, col);
+      XG.text(c, text, 128, y + 4, Math.floor(O.bannerT / 6) % 2 ? '#fff' : col, { scale: 2, align: 'center', outline: '#000' });
     }
 
     drawFx(c) {

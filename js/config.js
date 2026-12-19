@@ -28,7 +28,18 @@ window.XG_CONFIG = {
     subtitle: 'CHRISTMAS FIGHT NIGHT',
     tagline: 'NO CONTINUES!',
     prompt: 'PRESS ENTER',
-    touchPrompt: 'TAP TO START'
+    touchPrompt: 'TAP TO START',
+    circuit: 'PLAY CIRCUIT',     // title menu, option 1: the 4-fight circuit (selected first)
+    freePlay: 'FREE PLAY'        // title menu, option 2: pick any matchup
+  },
+
+  /* ---------- Free Play matchup picker ----------
+     Opened from FREE PLAY on the title screen, or with ?freeplay=1 / ?test=1. */
+  freePlay: {
+    title: 'FREE PLAY',
+    subtitle: 'PICK ANY MATCHUP',
+    quit: 'FREE PLAY',                       // second button on the defeat screen after a Free Play loss
+    touchHint: 'TAP REMATCH OR FREE PLAY'
   },
 
   /* ---------- Bout titles (Tale of the Tape cutscene) ---------- */
@@ -54,7 +65,9 @@ window.XG_CONFIG = {
      betweenUntouched: said instead of betweenWinning when he is winning and barely got hit.
      height / weight / age: shown on the Tale of the Tape card. Leave '' to hide that row.
      winQuote:     said on the result screen when he beats you.
-     loseQuote:    said on the result screen when you beat him. */
+     loseQuote:    said on the result screen when you beat him.
+     specialName:    name of this fighter's signature special move (shown on the Tale of the Tape).
+     specialCallout: banner shouted above the ring when he starts that special move. */
   fighters: {
     eric: {
       name: 'ERIC', nickname: 'KING ERIC',
@@ -65,7 +78,9 @@ window.XG_CONFIG = {
       betweenLosing: 'PATIENCE. I HIT LATE, REMEMBER?',
       betweenTied: 'EVEN ROUND. NEXT ONE IS MINE.',
       betweenUntouched: 'HAVEN\'T EVEN WARMED UP YET.',
-      loseQuote: 'IT TOOK YOU LONG ENOUGH'
+      loseQuote: 'IT TOOK YOU LONG ENOUGH',
+      specialName: 'KING\'S HAYMAKER',
+      specialCallout: 'KING\'S HAYMAKER!'
     },
     jeff: {
       name: 'JEFF', nickname: 'JOE COOL',
@@ -76,7 +91,9 @@ window.XG_CONFIG = {
       betweenLosing: 'OW. OK. TIME FOR A COMEBACK.',
       betweenTied: 'NECK AND NECK. BRING IT.',
       betweenUntouched: 'COOL AS A CANDY CANE. NOT A SCRATCH!',
-      loseQuote: 'OW. I SHOULD\'VE STUCK TO SKATING'
+      loseQuote: 'OW. I SHOULD\'VE STUCK TO SKATING',
+      specialName: 'MINTY FLURRY',
+      specialCallout: 'MINTY FLURRY!'
     },
     jeremy: {
       name: 'JEREMY', nickname: 'THE WALL',
@@ -87,7 +104,9 @@ window.XG_CONFIG = {
       betweenLosing: 'LUCKY ROUND. IT WILL NOT HAPPEN AGAIN.',
       betweenTied: 'DEAD EVEN. THE WALL DOES NOT MOVE.',
       betweenUntouched: 'NOT A MARK ON ME. THE WALL STANDS.',
-      loseQuote: 'I\'M GOING OUT ON DISABILITY'
+      loseQuote: 'I\'M GOING OUT ON DISABILITY',
+      specialName: 'WALL CRUSHER',
+      specialCallout: 'WALL CRUSHER!'
     },
     kevin: {
       name: 'KEVIN', nickname: 'COACH',
@@ -98,7 +117,9 @@ window.XG_CONFIG = {
       betweenLosing: 'STILL SMILING. MOSTLY. OW.',
       betweenTied: "SMILE! IT IS ANYBODY'S FIGHT!",
       betweenUntouched: 'STILL SMILING, NOT A HAIR OUT OF PLACE!',
-      loseQuote: 'DR.GRANDE WAS RIGHT, I\'M TOO OLD FOR THIS'
+      loseQuote: 'DR.GRANDE WAS RIGHT, I\'M TOO OLD FOR THIS',
+      specialName: 'TRICK PLAY',
+      specialCallout: 'TRICK PLAY!'
     },
     judy: {
       name: 'JUDY', nickname: 'THE BANK',
@@ -115,7 +136,9 @@ window.XG_CONFIG = {
       betweenLosing: 'HEY! WATCH THE CASH! THAT WAS FOR ...!',
       betweenTied: 'I\'LL NEVER FINANCIALLY RECOVER FROM THIS!',
       betweenUntouched: 'ZERO WITHDRAWALS. MY VAULT IS AIRTIGHT!',
-      loseQuote: 'FINE, TAKE THE CASH! MERRY CHRISTMAS!'
+      loseQuote: 'FINE, TAKE THE CASH! MERRY CHRISTMAS!',
+      specialName: 'AUDIT FLURRY',
+      specialCallout: 'AUDIT FLURRY!'
     }
   },
 
@@ -151,6 +174,23 @@ window.XG_CONFIG = {
     }
   },
 
+  /* ---------- Signature special moves ----------
+     Each opponent has one signature special move (names above). It starts with a clear
+     telegraph and a banner, so it can be learned and dodged.
+     firstAfterSeconds:  earliest a special can happen in a round.
+     everySeconds:       [min, max] seconds between specials after that.
+     laterRoundsFactor:  later rounds and later fights in the circuit shorten the wait by this
+                         much each (0.06 = 6% shorter per round / per fight).
+     lowHpFraction:      when the opponent drops below this share of his HP he tries his special
+                         once, sooner. */
+  specialMoves: {
+    enabled: true,
+    firstAfterSeconds: 8,
+    everySeconds: [13, 18],
+    laterRoundsFactor: 0.06,
+    lowHpFraction: 0.4
+  },
+
   /* ---------- Santa Claus, the referee ---------- */
   santa: {
     fightCall: 'FIGHT!',
@@ -174,7 +214,11 @@ window.XG_CONFIG = {
     headline: 'GAME OVER',
     beatenBy: 'BEATEN BY {OPPONENT}',
     fightsWon: 'FIGHTS WON: {WON}/{TOTAL}',
-    note: 'NO CONTINUES. START OVER!'
+    note: 'REMATCH AND KEEP GOING!',
+    rematch: 'REMATCH',
+    quit: 'TITLE',
+    hint: 'ARROWS: CHOOSE   ENTER: OK',
+    touchHint: 'TAP REMATCH OR TITLE'
   },
 
   /* ---------- Championship / ending screen ---------- */
