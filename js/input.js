@@ -7,9 +7,9 @@
     KeyZ: ['punchL', 'confirm'], KeyJ: ['punchL', 'confirm'],
     KeyX: ['punchR', 'confirm'], KeyK: ['punchR', 'confirm'],
     Space: ['star', 'confirm'], Enter: ['star', 'confirm'], KeyC: ['star'],
-    KeyP: ['pause'], Escape: ['pause'], KeyM: ['mute']
+    KeyP: ['pause'], Escape: ['pause'], KeyM: ['mute'], Backquote: ['secret']
   };
-  const PREVENT = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space']);
+  const PREVENT = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Backquote']);
 
   const counts = {};
   const last = {};
@@ -21,6 +21,11 @@
   function up(a) { counts[a] = Math.max(0, (counts[a] || 0) - 1); }
 
   window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyT' && e.shiftKey) {
+      XG.audio.init();
+      if (!downKeys.has('ShiftT')) { downKeys.add('ShiftT'); down('secret'); }
+      return;
+    }
     const acts = KEYS[e.code];
     if (!acts) return;
     if (PREVENT.has(e.code)) e.preventDefault();
@@ -30,6 +35,7 @@
     acts.forEach(down);
   });
   window.addEventListener('keyup', (e) => {
+    if (e.code === 'KeyT' && downKeys.has('ShiftT')) { downKeys.delete('ShiftT'); up('secret'); }
     const acts = KEYS[e.code];
     if (!acts || !downKeys.has(e.code)) return;
     downKeys.delete(e.code);

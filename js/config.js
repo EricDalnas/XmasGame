@@ -35,7 +35,8 @@ window.XG_CONFIG = {
   bouts: [
     'BOUT 1 - CANDY CANE OPENER',
     'BOUT 2 - GINGERBREAD GRUDGE MATCH',
-    'BOUT 3 - NORTH POLE TITLE BOUT'
+    'BOUT 3 - NORTH POLE TITLE BOUT',
+    'BOUT 4 - FINAL BOSS: THE BANK OF XMAS'
   ],
   taleOfTape: {
     youLabel: 'YOU',
@@ -97,6 +98,17 @@ window.XG_CONFIG = {
       betweenTied: "SMILE! IT IS ANYBODY'S FIGHT!",
       betweenUntouched: 'STILL SMILING, NOT A HAIR OUT OF PLACE!',
       loseQuote: 'DR.GRANDE WAS RIGHT, I\'M TOO OLD FOR THIS'
+    },
+    judy: {
+      name: 'JUDY', nickname: 'THE BANK',
+      hometown: 'NORTH POLE VAULT', height: "5'2\"", weight: '95 LBS', age: '75', record: '99-0',
+      introQuote: 'TIME FOR YOUR XMAS WITHDRAWAL... IF YOU CAN EARN IT!',
+      winQuote: 'THE BANK IS CLOSED! BETTER LUCK NEXT CHRISTMAS!',
+      betweenWinning: 'STILL IN THE BLACK! NOT A DIME OUT OF PLACE.',
+      betweenLosing: 'HEY! WATCH THE CASH! THAT WAS FOR STOCKING STUFFERS!',
+      betweenTied: 'EVEN LEDGER. LET US SETTLE THIS ACCOUNT!',
+      betweenUntouched: 'ZERO WITHDRAWALS. MY VAULT IS AIRTIGHT!',
+      loseQuote: 'FINE, TAKE THE CASH! MERRY CHRISTMAS!'
     }
   },
 

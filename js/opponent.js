@@ -48,7 +48,11 @@
   function sheetFor(ch) {
     if (!sheets[ch.id]) {
       const s = XG.assets.sprites;
-      sheets[ch.id] = { body: recolor(s.boxer, ch.trunks, ch.gloves), front: recolor(s.boxerFront, ch.trunks, ch.gloves) };
+      if (ch.customSprite && s[ch.customSprite]) {
+        sheets[ch.id] = { body: s[ch.customSprite], front: s[ch.customSprite + 'Front'] || s.boxerFront };
+      } else {
+        sheets[ch.id] = { body: recolor(s.boxer, ch.trunks, ch.gloves), front: recolor(s.boxerFront, ch.trunks, ch.gloves) };
+      }
     }
     return sheets[ch.id];
   }
