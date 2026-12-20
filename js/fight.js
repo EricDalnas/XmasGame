@@ -91,6 +91,8 @@
     '.......KKKKKKKKKKKKKKKKK....'
   ];
 
+  const SANTA_FRAMES = ['walk1', 'walk2', 'idle', 'count_up', 'count_down', 'call', 'wave_l', 'wave_r', 'raise'];
+
   function drawSantaSprite(c, x, y, pose, wave) {
     SANTA_BODY.forEach((row, j) => {
       for (let i = 0; i < row.length; i++) {
@@ -160,6 +162,9 @@
     return faces.portrait;
   };
 
+  // Balance tuning lives in js/config.js under balance.
+  const bal = (path, fallback) => Number(XG.cfg('balance.' + path, fallback));
+
   class Fight {
     constructor(game, pch, och, stage, total) {
       this.game = game; this.stage = stage; this.total = total;
@@ -173,7 +178,7 @@
       this.clock = this.roundLen; this.clockT = 0;
       this.pDownsTotal = 0; this.oDownsTotal = 0;
       this.pDmgTaken = 0; this.oDmgTaken = 0; // total HP lost over the whole match (healing doesn't erase it)
-      this.cornerTap = false;
+      this.cornerTap = false; this.resultTap = false;
       this.mode = 'intro'; this.modeT = 0; this.frame = 0;
       this.fx = []; this.pops = []; this.flashes = []; this.bills = []; this.shake = 0; this.hitstop = 0;
       this.pPts = 0; this.oPts = 0; this.pDowns = 0; this.oDowns = 0;
@@ -182,7 +187,14 @@
       XG.audio.music('fight');
     }
 
-    setMode(m) { this.mode = m; this.modeT = 0; }
+    setMode(m) {
+      const prev = this.mode;
+      const counting = prev === 'countO' || prev === 'countP';
+      // remember whether Santa is already standing in the ring (knockdown -> KO / get-up)
+      this.santaInRing = counting && m === 'result';
+      this.santaLeave = counting && m === 'fight' ? { t: 0 } : null;
+      this.mode = m; this.modeT = 0;
+    }
     popup(text, x, y, color, scale) { this.pops.push({ text, x, y, t: 0, color: color || '#fff', scale: scale || 1 }); }
     spark(kind, x, y) { this.fx.push({ kind, x, y, t: 0 }); }
     crowdFlash(n) {
@@ -213,6 +225,7 @@
       if (this.paused) return;
       if (this.hitstop > 0) { this.hitstop--; return; }
       this.frame++; this.modeT++;
+      if (this.santaLeave) this.santaLeave.t++;
       const fo = Math.max(0, this.opp.hp) / this.opp.maxHp, fp = Math.max(0, this.player.hp) / this.player.maxHp;
       this.lagO = fo >= this.lagO ? fo : Math.max(fo, this.lagO - 0.003);
       this.lagP = fp >= this.lagP ? fp : Math.max(fp, this.lagP - 0.003);
@@ -278,21 +291,28 @@
             break;
           }
           {
-            const auto = Number(XG.cfg('betweenRounds.autoAdvanceSeconds', 8)) || 0;
-            const pressed = this.modeT > 30 && (I.consume('confirm', 0) || this.cornerTap);
-            this.cornerTap = false;
+            // Waits for Enter / Space / click / tap. autoAdvanceSeconds > 0 brings back a timer.
+            const auto = Number(XG.cfg('betweenRounds.autoAdvanceSeconds', 0)) || 0;
+            const ready = this.modeT > XG.cfg('betweenRounds.inputDelayFrames', 55);
+            const pressed = ready && (I.consume('confirm', 0) || this.cornerTap);
+            this.cornerTap = false;   // clicks during the guard are dropped, not saved
             if (pressed || (auto > 0 && this.modeT >= auto * 60)) { XG.audio.sfx('select'); this.nextRound(); }
           }
           break;
 
-        case 'result':
+        case 'result': {
           P.update(this, false); O.update(this);
           if (this.modeT === 1) this.resultSound();
-          if (!this.done && (this.modeT >= 220 || (this.modeT > 70 && I.consume('confirm', 0)))) {
+          // Stays up until Enter / Space / click / tap, so everyone can read the quote.
+          const ready = this.modeT > XG.cfg('result.inputDelayFrames', 76);
+          if (!ready) this.resultTap = false;   // clicks during the guard are dropped, not saved
+          if (!this.done && ready && (I.consume('confirm', 0) || this.resultTap)) {
+            this.resultTap = false;
             this.done = true;
             this.game.fightEnded(this.result.win, this.result.kind);
           }
           break;
+        }
       }
     }
 
@@ -320,8 +340,8 @@
     nextRound() {
       const P = this.player, O = this.opp;
       this.round++; this.clock = this.roundLen; this.clockT = 0; this.oDowns = 0; this.pDowns = 0;
-      P.resetRound(); P.hp = Math.min(P.maxHp, P.hp + 35); P.hearts = Math.min(30, P.hearts + 6);
-      O.resetRound(); O.hp = Math.min(O.maxHp, O.hp + O.maxHp * 0.2);
+      P.resetRound(); P.hp = Math.min(P.maxHp, P.hp + bal('knockdown.betweenRoundPlayerHeal', 35)); P.addHearts(bal('stamina.betweenRoundGain', 6));
+      O.resetRound(); O.hp = Math.min(O.maxHp, O.hp + O.maxHp * bal('knockdown.betweenRoundOpponentHeal', 0.2));
       this.setMode('intro');
     }
 
@@ -340,7 +360,8 @@
 
     oppRise() {
       const O = this.opp;
-      O.hp = O.maxHp * (this.oDowns === 1 ? 0.5 : 0.35);
+      const rise = XG.cfg('balance.knockdown.opponentRiseHp', [0.6, 0.48]);
+      O.hp = O.maxHp * rise[this.oDowns === 1 ? 0 : 1];
       O.go('rise'); XG.audio.sfx('getup');
       this.setMode('fight');
     }
@@ -358,8 +379,9 @@
 
     playerRise() {
       const P = this.player;
-      P.hp = Math.max(25, P.maxHp * (0.55 - 0.1 * this.pDowns));
-      P.hearts = Math.max(P.hearts, 8);
+      const rise = XG.cfg('balance.knockdown.playerRiseHp', [0.55, 0.55]);
+      P.hp = Math.max(25, P.maxHp * rise[this.pDowns === 1 ? 0 : 1]);
+      P.hearts = Math.max(P.hearts, bal('stamina.getUpMinHearts', 6));
       P.go('idle'); XG.audio.sfx('getup');
       this.opp.toIdle(2);
       this.setMode('fight');
@@ -374,18 +396,23 @@
       this.oDmgTaken += Math.max(0, hpBefore - Math.max(0, O.hp));
       const x = pt.x + XG.randInt(-6, 6), y = pt.y;
       switch (res.r) {
+        case 'miss':
+          P.hearts = Math.max(0, P.hearts - bal('stamina.missedPunchCost', 2));
+          break;
         case 'bounce':
-          XG.audio.sfx('bounce'); P.hearts = Math.max(0, P.hearts - 1); this.spark('guard', x, y); this.popup('BOUNCED!', x, y - 16, '#ffb060');
+          XG.audio.sfx('bounce'); P.hearts = Math.max(0, P.hearts - bal('stamina.blockedPunchCost', 2)); this.spark('guard', x, y); this.popup('BOUNCED!', x, y - 16, '#ffb060');
           break;
         case 'guard':
-          XG.audio.sfx('guard'); P.hearts = Math.max(0, P.hearts - 1); this.spark('guard', x, y); this.popup('BLOCKED', x, y - 16, '#cfd8dc');
+          XG.audio.sfx('guard'); P.hearts = Math.max(0, P.hearts - bal('stamina.blockedPunchCost', 2)); this.spark('guard', x, y); this.popup('BLOCKED', x, y - 16, '#cfd8dc');
           break;
         case 'hit':
-          XG.audio.sfx('hit'); this.hitstop = 3; P.hearts = Math.min(30, P.hearts + 1); this.pPts++; this.spark('hit', x, y); this.popup('-' + Math.round(res.dmg), x, y - 16, '#fff', 2);
+          XG.audio.sfx('hit'); this.hitstop = 3; this.pPts++;
+          P.hearts = Math.max(0, P.hearts - bal('stamina.landedPunchCost', 0));   this.spark('hit', x, y); this.popup('-' + Math.round(res.dmg), x, y - 16, '#fff', 2);   // landing a punch no longer refills hearts
           if (O.ch.cashOnHit) this.spawnBills(x, y, XG.randInt(5, 8), false);
           break;
         case 'counter':
           XG.audio.sfx('counter'); XG.audio.sfx('star'); this.hitstop = 6; this.pPts += 2;
+          P.addHearts(bal('stamina.counterGain', 1));
           P.stars = Math.min(3, P.stars + 1); this.spark('big', x, y); this.popup('COUNTER!', 128, 50, '#ffd23f'); this.crowdFlash(3);
           if (O.ch.cashOnHit) this.spawnBills(x, y, XG.randInt(14, 18), true);
           if (O.ch.cashOnHit && res.special) this.spawnBills(128, 100, 14, true);
@@ -408,28 +435,37 @@
       const swing = m.kind === 'hook' || m.kind === 'hay';
       const how = m.dodge || (swing ? 'away' : 'either');
       if (how === 'duck') {
-        if (P.blocking && P.state === 'idle') { this.popup('DUCKED!', 128, 146, '#4dff6a'); XG.audio.sfx('whoosh'); return 'dodged'; }
+        if (P.blocking && P.state === 'idle') { this.popup('DUCKED!', 128, 146, '#4dff6a'); XG.audio.sfx('whoosh'); this.dodgeReward(); return 'dodged'; }
       } else {
         const need = how === 'either' ? null : m.side === 'L' ? 'right' : 'left';
-        if (P.avoiding() && (need === null || P.dodgeDir === need)) { this.popup('DODGED!', 128, 146, '#4dff6a'); return 'dodged'; }
+        if (P.avoiding() && (need === null || P.dodgeDir === need)) { this.popup('DODGED!', 128, 146, '#4dff6a'); this.dodgeReward(); return 'dodged'; }
         if (P.avoiding()) this.popup('WRONG WAY!', 128, 146, '#ff8080');
       }
 
       const px = 128 + Math.round(P.offX), py = 170;
       if (P.blocking && P.state === 'idle') {
-        const dmg = m.kind === 'body' ? 0 : m.dmg * opp.power * (m.kind === 'hay' ? 0.5 : 0.25);
+        const dmg = m.kind === 'body' ? 0 : m.dmg * opp.power * (m.kind === 'hay' ? 0.5 : 0.25) * bal('damage.opponentDamageScale', 0.8);
         this.pDmgTaken += Math.min(dmg, Math.max(0, P.hp));
-        P.hp -= dmg; P.hearts = Math.max(0, P.hearts - (m.kind === 'body' ? 1 : 2));
+        P.hp -= dmg; P.hearts = Math.max(0, P.hearts - bal(m.kind === 'body' ? 'stamina.blockBodyCost' : 'stamina.blockHeadCost', m.kind === 'body' ? 1 : 2));
         XG.audio.sfx('block'); this.shake = 4; this.spark('guard', px, 168);
         if (P.hp <= 0) this.playerDown();
         return 'blocked';
       }
-      this.pDmgTaken += Math.min(m.dmg * opp.power, Math.max(0, P.hp));
-      P.takeHit(m.dmg * opp.power, this);
+      const hitDmg = m.dmg * opp.power * bal('damage.opponentDamageScale', 0.8);
+      this.pDmgTaken += Math.min(hitDmg, Math.max(0, P.hp));
+      P.takeHit(hitDmg, this);
       this.oPts++; this.hitstop = 5; this.shake = 10; this.crowdFlash(2);
       XG.audio.sfx('hurt'); this.spark('big', px, py);
       if (P.hp <= 0) this.playerDown();
       return 'hit';
+    }
+
+    // A clean dodge or duck gives hearts back, like catching your breath in Punch-Out.
+    // While TIRED it brings you straight back to tiredDodgeRecover hearts.
+    dodgeReward() {
+      const P = this.player;
+      if (P.tired()) P.hearts = bal('stamina.tiredDodgeRecover', 4);
+      else P.addHearts(bal('stamina.dodgeGain', 2));
     }
 
     // The player cleanly dodged (or ducked) every punch of a special move.
@@ -475,42 +511,74 @@
 
     // ---------------------------------------------------------------- Santa referee
     // Santa is only on screen when the action is stopped: bout / round start, knockdown
-    // counts, end of round and the result. He stands at the right edge so the fighters stay visible.
+    // counts, and the result. He stands at the right edge so the fighters stay visible.
+    // Frames come from assets/sprites/santa_ref.png (32x44 each, Santa faces left).
+    // He walks in and out with the walk1/walk2 stride, pumps his arm on every count,
+    // and trots back off when the fight resumes, so he never pops in or out.
+    santaWalk(t, frames, from, to) {
+      const k = Math.max(0, Math.min(1, t / frames));
+      const e = 1 - Math.pow(1 - k, 2);          // brisk start, easy stop
+      return from + (to - from) * e;
+    }
+
     santaState() {
       const T = this.modeT;
+      const HOME = 214, OFF = 258, IN = 24, OUT = 20;
+      const stride = () => (Math.floor(T / 5) % 2 ? 'walk2' : 'walk1');
       switch (this.mode) {
         case 'intro': {
-          let x = 300;                                   // slide in from the right, then back out
-          if (T < 20) x = 300 - (T / 20) * 82;
-          else if (T < 86) x = 218;
-          else x = 218 + ((T - 86) / 19) * 82;
+          const OUT_AT = 84;
+          let x, frame, walking = false;
+          if (T < IN) { x = this.santaWalk(T, IN, OFF, HOME); frame = stride(); walking = true; }
+          else if (T < OUT_AT) { x = HOME; frame = T >= 70 ? 'call' : 'idle'; }
+          else { x = this.santaWalk(T - OUT_AT, OUT, HOME, OFF); frame = stride(); walking = true; }
           return {
-            x, pose: T >= 72 ? 'wave' : 'stand', wave: T >= 72 ? Math.sin(T * 0.5) * 3 : 0,
-            bubble: T >= 72 ? XG.cfg('santa.fightCall', 'FIGHT!') : (T >= 22 ? 'ROUND ' + this.round : '')
+            x, frame, walking,
+            bubble: T >= 70 && T < OUT_AT + 6 ? XG.cfg('santa.fightCall', 'FIGHT!') : (T >= IN && T < 70 ? 'ROUND ' + this.round : '')
           };
         }
         case 'countO':
         case 'countP': {
-          const x = T < 20 ? 300 - (T / 20) * 82 : 218;
+          const TROTIN = 20;
+          const walking = T < TROTIN;
+          const x = walking ? this.santaWalk(T, TROTIN, OFF, HOME) : HOME;
           const loser = this.mode === 'countO' ? this.opp.ch.name : this.player.ch.name;
           let bubble = XG.fill(XG.cfg('santa.knockdownCall', 'DOWN GOES {LOSER}!'), { LOSER: loser });
-          if (this.count > 0) bubble = this.count + XG.cfg('santa.countSuffix', '!');
-          return { x, pose: 'count', wave: Math.sin(this.frame * 0.3) * 3, bubble };
+          let frame = 'idle';
+          if (this.count > 0) {
+            bubble = this.count + XG.cfg('santa.countSuffix', '!');
+            // arm goes up as the number lands, then chops down: one pump per count
+            frame = this.countT < 18 ? 'count_up' : 'count_down';
+          } else if (!walking) frame = 'count_up';
+          if (walking) frame = stride();
+          return { x, frame, walking, bubble };
         }
         case 'roundEnd': {
-          let x = 218;
-          if (T < 16) x = 300 - (T / 16) * 82;
-          else if (T > 112) x = 218 + ((T - 112) / 18) * 82;
-          return { x, pose: 'wave', wave: 0, bubble: '' };
+          let x = HOME;
+          if (T < 16) x = this.santaWalk(T, 16, OFF, HOME);
+          else if (T > 112) x = this.santaWalk(T - 112, 18, HOME, OFF);
+          return { x, frame: 'call', walking: T < 16 || T > 112, bubble: '' };
         }
         case 'result': {
-          const x = T < 24 ? 300 - (T / 24) * 82 : 218;
+          // after a KO count Santa is already in the ring, so he stays put
+          const walking = !this.santaInRing && T < IN;
+          const x = walking ? this.santaWalk(T, IN, OFF, HOME) : HOME;
           const r = this.result, vars = { WINNER: r.win ? this.player.ch.name : this.opp.ch.name };
-          let bubble;
+          let bubble, frame;
           if (r.kind === 'KO') bubble = XG.cfg('santa.koCall', 'KO!');
           else if (r.kind === 'TKO') bubble = XG.cfg('santa.tkoCall', 'TKO!');
           else bubble = XG.fill(r.win ? XG.cfg('santa.decisionWinCall', 'WINNER: {WINNER}!') : XG.cfg('santa.decisionLoseCall', 'WINNER: {WINNER}!'), vars);
-          return { x, pose: 'raise', wave: 0, bubble: T >= 24 ? bubble : '' };
+          if (walking) frame = stride();
+          else if (r.kind === 'DECISION') frame = 'raise';            // both arms up: winner!
+          else frame = Math.floor(T / 10) % 2 ? 'wave_r' : 'wave_l';   // wave-off, alternating arms
+          return { x, frame, walking, bubble: walking ? '' : bubble };
+        }
+        case 'fight': {
+          // the downed fighter got up: Santa trots back out to the right
+          if (!this.santaLeave) return null;
+          const L = this.santaLeave;
+          if (L.t >= OUT) { this.santaLeave = null; return null; }
+          return { x: this.santaWalk(L.t, OUT, HOME, OFF), frame: Math.floor(L.t / 5) % 2 ? 'walk2' : 'walk1', walking: true, bubble: '' };
         }
       }
       return null;
@@ -519,9 +587,23 @@
     drawSanta(c) {
       const st = this.santaState();
       if (!st || st.x >= 256) return;
-      const bob = Math.floor(this.frame / 16) % 2;
-      drawSantaSprite(c, Math.round(st.x), 168 + bob, st.pose, st.wave);
-      if (st.bubble) this.drawBubble(c, st.bubble, Math.round(st.x) + 14);
+      const x = Math.round(st.x);
+      // 1px bounce on each stride; a small dip on the down-beat of the count
+      let bob = 0;
+      if (st.walking) bob = st.frame === 'walk2' ? -1 : 0;
+      else if (st.frame === 'count_down') bob = 1;
+      const y = 169 + bob;
+      const img = XG.assets.sprites.santaRef;
+      // soft pixel shadow on the mat under his boots
+      c.fillStyle = 'rgba(0,0,0,0.28)';
+      c.fillRect(x + 9, 212, 15, 1); c.fillRect(x + 7, 213, 19, 1); c.fillRect(x + 9, 214, 15, 1);
+      if (img) {
+        const i = SANTA_FRAMES.indexOf(st.frame);
+        c.drawImage(img, Math.max(0, i) * 32, 0, 32, 44, x, y, 32, 44);
+      } else {
+        drawSantaSprite(c, x + 2, y, 'stand', 0);
+      }
+      if (st.bubble) this.drawBubble(c, st.bubble, x + 16);
     }
 
     // Retro speech bubble above Santa, kept below the HUD (top 32px) and inside the screen.
@@ -632,7 +714,14 @@
       XG.text(c, P.ch.name, 34, 3, '#fff');
       bar(c, 34, 13, 64, 7, P.hp / P.maxHp, '#3adf4a', false, true, this.lagP);
       XG.sprite(c, XG.SPR.heart, XG.PAL.heart, 34, 24, 1);
-      XG.text(c, P.hearts, 43, 23, '#fff');
+      XG.text(c, P.hearts, 43, 23, P.tired() ? '#ff80c0' : '#fff');
+      if (P.tired() && this.mode === 'fight') {
+        // blinking TIRED! DODGE TO RECOVER under the clock
+        if (Math.floor(this.frame / 12) % 2 === 0) {
+          XG.text(c, XG.cfg('balance.stamina.tiredText', 'TIRED!'), 128, 32, '#ff80c0', { align: 'center', outline: '#000' });
+        }
+        XG.text(c, XG.cfg('balance.stamina.tiredHint', 'DODGE TO RECOVER'), 128, 41, '#fff', { align: 'center', outline: '#000' });
+      }
       for (let i = 0; i < 3; i++) {
         if (i < P.stars) XG.sprite(c, XG.SPR.star, XG.PAL.star, 66 + i * 9, 23, 1);
         else XG.sprite(c, XG.SPR.star, { 1: '#333' }, 66 + i * 9, 23, 1);
@@ -746,7 +835,7 @@
         if (this.oDowns >= 2) badge(ox + 32);
       }
 
-      if (!last && this.modeT > 30 && Math.floor(this.modeT / 28) % 2 === 0) {
+      if (!last && this.modeT > XG.cfg('betweenRounds.inputDelayFrames', 55) && Math.floor(this.modeT / 28) % 2 === 0) {
         const prompt = XG.isTouch ? XG.cfg('betweenRounds.touchPrompt', 'TAP FOR ROUND {NEXT}') : XG.cfg('betweenRounds.prompt', 'PRESS ENTER FOR ROUND {NEXT}');
         XG.text(c, XG.fill(prompt, vars), 128, 207, '#fff', { align: 'center', outline: '#000' });
       }
@@ -782,6 +871,10 @@
         if (q && this.modeT > 40) {
           // kept on the left so it never runs into Santa's speech bubble
           wrapText(O.name + ': "' + q + '"', 30).slice(0, 3).forEach((l, i) => XG.text(c, l, 8, 148 + i * 9, '#ffd23f', { outline: '#000' }));
+        }
+        if (this.modeT > XG.cfg('result.inputDelayFrames', 76) && Math.floor(this.modeT / 28) % 2 === 0) {
+          const prompt = XG.isTouch ? XG.cfg('result.touchPrompt', 'TAP TO CONTINUE') : XG.cfg('result.prompt', 'PRESS ENTER OR CLICK TO CONTINUE');
+          XG.text(c, prompt, 128, 207, '#fff', { align: 'center', outline: '#000' });
         }
       }
       if (this.paused) {

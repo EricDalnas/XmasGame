@@ -507,7 +507,7 @@
     update_fight() {
       const f = this.fight;
       const tap = XG.input.takeTap();
-      if (tap && f.mode === 'result' && f.modeT > 70) f.modeT = 220;
+      if (tap && f.mode === 'result') f.resultTap = true;   // the fight decides when a click counts
       if (tap && f.mode === 'roundEnd') f.cornerTap = true;
       f.update();
     }

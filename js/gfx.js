@@ -150,6 +150,7 @@
         jobs.push(loadImg('assets/faces/' + ch.id + '_' + k + '.png').then((im) => { XG.assets.faces[ch.id][k] = im; })));
     });
     const sheets = [['boxer', 'boxer.png'], ['boxerFront', 'boxer_front.png']];
+    sheets.push(['santaRef', 'santa_ref.png']);   // Santa Claus, the referee (see tools/make_santa_ref.py)
     roster.forEach((ch) => {
       if (ch.backSprite) sheets.push([ch.backSprite, ch.backSprite + '.png']);
       if (ch.customSprite) {

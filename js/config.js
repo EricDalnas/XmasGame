@@ -21,6 +21,48 @@ window.XG_CONFIG = {
     maxRounds: 3               // rounds per match; after the last round it's a decision
   },
 
+  /* ---------- Balance (stamina, damage, pacing) ----------
+     Punch-Out style tuning. Change a number, save, reload.
+     HP shares are fractions of max HP (0.6 = 60%). Damage numbers are HP points
+     (the player has 100 HP; opponents have 85-130, a bit more in later fights). */
+  balance: {
+    stamina: {
+      startHearts: 12,          // hearts at the start of a fight
+      maxHearts: 20,            // hearts can never go above this
+      blockedPunchCost: 2,      // your punch is blocked or bounces off: costs this (spamming into guard tires you fast)
+      missedPunchCost: 2,       // your punch whiffs (opponent down or getting up): costs this
+      landedPunchCost: 0,       // your punch lands clean: costs this (0 = landing punches is free)
+      blockBodyCost: 1,         // blocking an opponent's body punch
+      blockHeadCost: 2,         // blocking an opponent's head punch
+      hitTakenCost: 3,          // taking a clean hit
+      dodgeGain: 2,             // cleanly dodging or ducking an opponent's punch
+      counterGain: 1,           // landing a counter (flash counter or special counter)
+      tiredDodgeRecover: 4,     // dodging while TIRED instantly brings you back to this many hearts
+      tiredRegenDelayFrames: 120, // while TIRED, idle regen gives +1 heart after this many frames (~2 s)
+      betweenRoundGain: 6,      // hearts given back between rounds
+      getUpMinHearts: 6,        // getting up from a knockdown gives at least this many hearts
+      tiredText: 'TIRED!',
+      tiredHint: 'DODGE TO RECOVER'
+    },
+    damage: {
+      headPunch: 2.4,           // your head punch
+      bodyPunch: 1.8,           // your body punch
+      openMultiplier: 1.35,     // punches while the opponent is open (recovering, stunned, taunting)
+      windupMultiplier: 0.6,    // punches while the opponent is winding up (interrupting)
+      counter: 5,               // flash counter (punch during the yellow flash)
+      specialCounter: 6,        // counter after cleanly dodging a whole special move
+      starPunchShare: 0.15,     // Star Punch damage, as a share of the opponent's max HP
+      opponentDamageScale: 0.8, // multiplies all damage the opponent deals to you
+      maxHitsPerOpening: 4      // clean hits before the opponent snaps his guard back up
+    },
+    knockdown: {
+      opponentRiseHp: [0.60, 0.48], // opponent HP after getting up from KD #1 and KD #2 in a round
+      playerRiseHp: [0.55, 0.55],   // player HP after getting up from KD #1 and KD #2 in a round
+      betweenRoundPlayerHeal: 35,   // HP you get back between rounds
+      betweenRoundOpponentHeal: 0.2 // share of max HP the opponent gets back between rounds
+    }
+  },
+
   /* ---------- Title screen ---------- */
   title: {
     line1: 'XMAS',
@@ -151,9 +193,10 @@ window.XG_CONFIG = {
     banner: 'END OF ROUND {ROUND}',
     nextLine: 'GET READY FOR ROUND {NEXT}',
     finalLine: 'THE JUDGES DECIDE...',   // shown after the final round, before the decision
-    prompt: 'PRESS ENTER FOR ROUND {NEXT}',
+    prompt: 'PRESS ENTER OR CLICK FOR ROUND {NEXT}',
     touchPrompt: 'TAP FOR ROUND {NEXT}',
-    autoAdvanceSeconds: 8,
+    autoAdvanceSeconds: 0,     // 0 = never auto-advance; wait for Enter / Space / click / tap
+    inputDelayFrames: 55,      // ignore presses until this many frames after the screen starts (~0.5 s after the dialogue appears)
     // Beat-up portrait sprites (between rounds, HUD corners, end screens).
     // Damage = share of max HP lost in total over the match.
     //   clean:    0 knockdowns and damage under bruisedFrom
@@ -206,7 +249,11 @@ window.XG_CONFIG = {
   result: {
     win: 'YOU WIN!',
     lose: 'YOU LOSE',
-    points: 'POINTS {P} TO {O}'
+    points: 'POINTS {P} TO {O}',
+    // The result and the opponent's quote stay on screen until the player continues.
+    prompt: 'PRESS ENTER OR CLICK TO CONTINUE',
+    touchPrompt: 'TAP TO CONTINUE',
+    inputDelayFrames: 76       // ignore presses until this many frames (~0.6 s after the quote appears)
   },
 
   /* ---------- Game over screen ---------- */
