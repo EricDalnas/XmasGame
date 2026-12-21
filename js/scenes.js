@@ -193,7 +193,7 @@
       ];
     }
 
-    difficultyBox() { return { x: 72, y: 183, w: 112, h: 12 }; }
+    difficultyBox() { return { x: 66, y: 181, w: 124, h: 15 }; }
 
     chooseTitle(i) {
       this.titleSel = i;
@@ -262,7 +262,6 @@
       this.playable.forEach((ch, i) => {
         const y = 124 + Math.round(Math.sin(this.t * 0.08 + i) * 3);
         framedFace(c, ch.id, 'mini', x0 + i * (w + gap), y, sc);
-        santaHat(c, x0 + i * (w + gap) - 2, y - 11, w + 4);
       });
       // Difficulty selector: < EASY / NORMAL / HARD >
       const d = this.difficultyBox(), dOn = this.titleSel === 2;
