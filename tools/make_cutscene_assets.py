@@ -992,7 +992,10 @@ def make_kevin_truck():
         p.poly([(62, 11), (88, 11), (94, 22), (62, 22)], '#a4d4f4')
         # Kevin driving in the cab (bald crown, glasses, light beard, stressed!)
         p.ell([70, 10, 81, 21], '#ecc09e')
-        p.line([(72, 11), (78, 11)], '#ffe0c8')       # bald forehead glint
+        # thin short blonde hair across crown and back/side
+        p.line([(71, 10), (79, 10)], '#d8b664')
+        p.line([(70, 11), (74, 11)], '#c8a252'); p.px(76, 11, '#d8b664'); p.px(79, 11, '#c8a252')
+        p.rect(70, 12, 71, 15, '#c8a252')
         p.px(75, 15, '#1c1820'); p.px(79, 15, '#1c1820')  # two clean eyes
         p.rect(73, 18, 80, 21, '#987a60')             # short beard
         p.rect(76, 17, 78, 18, '#5a2c24')             # stressed open mouth
