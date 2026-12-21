@@ -84,6 +84,26 @@ window.XG_CONFIG = {
     touchHint: 'TAP REMATCH OR FREE PLAY'
   },
 
+  /* ---------- Travel cutscenes (Punch-Out-style trip to Judy's house) ----------
+     Played in Circuit Mode right before the Final Boss (Judy) fight, when that
+     fighter has a cutscene (Jeff so far). Preview: FREE PLAY > JEFF CUTSCENE,
+     or ?cutscene=jeff / ?cutscene=1 (works with ?touch=1). Timings are in frames (60 = 1 second). */
+  travelCutscenes: {
+    enabled: true,
+    jeff: {
+      act1Frames: 168,        // Act 1: smashed truck with Jeff's daughter in the bed (~2.8s)
+      act2Frames: 390,        // Act 2: rollerblading montage, jumping obstacles (~6.5s)
+      skipAfterFrames: 90,    // Enter/tap skips ahead to the arrival after this long
+      finalDelayFrames: 60,   // the arrival shot ignores presses for this long (anti-mash)
+      caption1: ["TRUCK'S SMASHED...", "TIME TO BLADE TO MOM'S!"],
+      caption2: 'NOTHING STOPS JOE COOL...',
+      caption3: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!'],
+      prompt: 'PRESS ENTER TO CONTINUE',
+      touchPrompt: 'TAP TO CONTINUE',
+      freePlayButton: 'JEFF CUTSCENE'
+    }
+  },
+
   /* ---------- Bout titles (Tale of the Tape cutscene) ---------- */
   bouts: [
     'BOUT 1 - CANDY CANE OPENER',

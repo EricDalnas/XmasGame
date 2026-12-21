@@ -78,6 +78,11 @@
         this.openTestMenu('title');
         return;
       }
+      const cs = params.get('cutscene');
+      if (cs) {   // ?cutscene=jeff or ?cutscene=1: preview a travel cutscene, then back to the title
+        this.startTravelCutscene(cs === '1' || cs === 'true' ? 'jeff' : cs.toLowerCase(), () => { this.goto('title'); XG.audio.music('xmas'); });
+        return;
+      }
       const oppParam = params.get('opp') || params.get('fight');
       if (oppParam) {
         const oppCh = this.findFighter(oppParam, this.roster);
@@ -147,10 +152,29 @@
       }
       if (win) {
         if (this.stage + 1 >= this.opps.length) { this.goto('champion'); XG.audio.music('xmas'); }
-        else { this.stage++; this.goto('vs'); XG.audio.sfx('bell1'); }
+        else {
+          this.stage++;
+          const next = this.opps[this.stage];
+          if (!this.fromTest && next && next.isBoss && XG.hasTravelCutscene(this.player.id)) {
+            // Punch-Out-style trip to Judy's house before the final bout
+            this.startTravelCutscene(this.player.id, () => { this.goto('vs'); XG.audio.sfx('bell1'); });
+          } else { this.goto('vs'); XG.audio.sfx('bell1'); }
+        }
       } else { this.overSel = 0; this.goto('gameover'); }
       this.fight = null;
     }
+
+    startTravelCutscene(id, after) {
+      this.travelAfter = after;
+      this.travel = new XG.TravelCutscene(id, () => {
+        this.travel = null;
+        XG.audio.music('xmas');
+        (this.travelAfter || (() => this.goto('title')))();
+      });
+      this.goto('travel');
+    }
+    update_travel() { if (this.travel) this.travel.update(); }
+    draw_travel(c) { if (this.travel) this.travel.draw(c); else XG.rect(c, 0, 0, 256, 224, '#000'); }
 
     update() {
       this.t++;
@@ -301,8 +325,8 @@
         this.goto(this.testReturnScene || 'title');
         return;
       }
-      if (I.consume('up', 0)) { this.testRow = (this.testRow + 3) % 4; XG.audio.sfx('blip'); }
-      if (I.consume('down', 0)) { this.testRow = (this.testRow + 1) % 4; XG.audio.sfx('blip'); }
+      if (I.consume('up', 0)) { this.testRow = (this.testRow + 4) % 5; XG.audio.sfx('blip'); }
+      if (I.consume('down', 0)) { this.testRow = (this.testRow + 1) % 5; XG.audio.sfx('blip'); }
       if (I.consume('left', 0)) {
         if (this.testRow === 0) this.testMe = (this.testMe + this.playable.length - 1) % this.playable.length;
         else if (this.testRow === 1) this.testOpp = (this.testOpp + this.roster.length - 1) % this.roster.length;
@@ -340,6 +364,12 @@
           XG.audio.sfx('blip');
           return;
         }
+        // Row 4: JEFF CUTSCENE preview button (y 204..218)
+        if (tap.y >= 204 && tap.y < 220) {
+          this.testRow = 4;
+          this.playTravelPreview();
+          return;
+        }
         // Row 3: FIGHT! button (left) / BACK button (right) (y 176..204)
         if (tap.y >= 176 && tap.y < 208) {
           if (tap.x < 164) {
@@ -353,12 +383,18 @@
         }
       }
       if (I.consume('confirm', 0)) {
-        if (this.testRow === 2) { this.testSkipTape = !this.testSkipTape; XG.audio.sfx('blip'); }
+        if (this.testRow === 4) { this.playTravelPreview(); }
+        else if (this.testRow === 2) { this.testSkipTape = !this.testSkipTape; XG.audio.sfx('blip'); }
         else {
           XG.audio.sfx('select');
           this.startDirectMatch(this.playable[this.testMe], this.roster[this.testOpp], this.testSkipTape);
         }
       }
+    }
+
+    playTravelPreview() {
+      XG.audio.sfx('select');
+      this.startTravelCutscene('jeff', () => this.openTestMenu('title'));
     }
 
     draw_test(c) {
@@ -404,7 +440,11 @@
       XG.rect(c, 170, 178, 72, 22, '#24244a');
       XG.text(c, 'BACK', 206, 185, '#cfd8ff', { align: 'center' });
 
-      XG.text(c, XG.isTouch ? 'TAP ROWS TO PICK - TAP FIGHT!' : 'ARROWS: PICK  ENTER: FIGHT  ESC: BACK', 128, 208, '#8a8aa0', { align: 'center' });
+      // Row 4: travel cutscene preview
+      const on4 = this.testRow === 4;
+      XG.rect(c, 62, 204, 132, 13, on4 ? '#ffd23f' : '#3a3a6a');
+      XG.rect(c, 64, 205, 128, 11, '#161642');
+      XG.text(c, XG.cfg('travelCutscenes.jeff.freePlayButton', 'JEFF CUTSCENE'), 128, 207, on4 ? '#ffd23f' : '#cfd8ff', { align: 'center' });
     }
 
     // ------------------------------------------------- vs (Tale of the Tape)
