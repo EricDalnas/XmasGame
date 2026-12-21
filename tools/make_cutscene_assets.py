@@ -993,9 +993,7 @@ def make_kevin_truck():
         # Kevin driving in the cab (bald crown, glasses, light beard, stressed!)
         p.ell([70, 10, 81, 21], '#ecc09e')
         p.line([(72, 11), (78, 11)], '#ffe0c8')       # bald forehead glint
-        p.rect(73, 14, 81, 16, '#262a34')             # glasses frame
-        p.px(74, 15, '#e0f4ff'); p.px(79, 15, '#e0f4ff')
-        p.px(75, 15, '#161820'); p.px(80, 15, '#161820')
+        p.px(75, 15, '#1c1820'); p.px(79, 15, '#1c1820')  # two clean eyes
         p.rect(73, 18, 80, 21, '#987a60')             # short beard
         p.rect(76, 17, 78, 18, '#5a2c24')             # stressed open mouth
         p.rect(68, 21, 84, 23, '#3c4250')             # shirt
