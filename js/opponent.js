@@ -120,6 +120,9 @@
     });
   }
 
+  // Damage and pacing tuning lives in js/config.js under balance.damage.
+  const dmgCfg = (key, fallback) => Number(XG.cfg('balance.damage.' + key, fallback));
+
   class Opponent {
     constructor(ch, stage) {
       const F = ch.fighter;
@@ -138,6 +141,7 @@
       this.noFlash = false; this.flash = 0; this.shake = 0; this.hitDir = 1;
       this.windLen = 0; this.recLen = 0; this.stunLen = 0; this.tauntLen = 0;
       this.restLen = this.rest(1.4);
+      this.openHits = 0;   // clean hits taken since he became open / stunned / hurt
       this.sp = null; this.spOpen = false; this.fightT = 0;
       this.spNextAt = Math.round(XG.cfg('specialMoves.firstAfterSeconds', 8) * 60);
       this.spLowTried = false; this.bannerText = ''; this.bannerT = 0;
@@ -228,6 +232,7 @@
       this.sp = null;
       this.spOpen = clean;
       this.recLen = clean ? sp.def.open : Math.round(34 * this.speed);
+      this.openHits = 0;   // new opening
       this.go('recover');
       if (clean) f.specialDodged(this, sp.def);
     }
@@ -238,7 +243,7 @@
       const F = this.ch.fighter;
       let id = Math.random() < 0.2 ? F.moves[XG.randInt(0, F.moves.length - 1)] : F.moves[this.mi++ % F.moves.length];
       if (fast && id === 'taunt') id = 'jabL';
-      if (id === 'taunt') { this.tauntLen = Math.round(52 * this.speed); this.go('taunt'); return; }
+      if (id === 'taunt') { this.tauntLen = Math.round(52 * this.speed); this.openHits = 0; this.go('taunt'); return; }
       this.move = MOVES[id];
       this.noFlash = !!fast;
       this.windLen = Math.max(14, Math.round(this.move.wind * this.speed * (fast ? 0.6 : 1)));
@@ -273,6 +278,7 @@
             if (this.sp) this.afterSpecialStrike(f, res);
             else {
               this.recLen = Math.round(this.move.rec * this.speed * (res === 'dodged' ? 1.4 : 1));
+              this.openHits = 0;   // new opening
               this.go('recover');
             }
           }
@@ -302,9 +308,9 @@
 
       if (upper) {
         this.sp = null;
-        const dmg = this.maxHp * 0.3;
+        const dmg = this.maxHp * dmgCfg('starPunchShare', 0.18);
         this.hp -= dmg; this.flash = 8; this.shake = 14;
-        this.stunLen = 70; this.go('stun');
+        this.stunLen = 70; this.openHits = 1; this.go('stun');
         return { r: 'upper', dmg };
       }
 
@@ -313,23 +319,33 @@
         return { r: 'guard' };
       }
 
-      let dmg = high ? 5 : 3.6, r = 'hit';
+      let dmg = high ? dmgCfg('headPunch', 3.2) : dmgCfg('bodyPunch', 2.4), r = 'hit';
       if (this.spOpen && st === 'recover' && !upper) {
         // punish after a cleanly dodged special: a real counter, with a star
-        dmg = 14; r = 'counter';
+        dmg = dmgCfg('specialCounter', 8); r = 'counter';
         this.spOpen = false;
-        this.stunLen = 50; this.go('stun');
+        this.stunLen = 50; this.openHits = 1; this.go('stun');
         return { r, dmg, special: true };
       } else if (this.inFlash()) {
-        dmg = 12; r = 'counter';
+        dmg = dmgCfg('counter', 7); r = 'counter';
         this.sp = null;
-        this.stunLen = 46; this.go('stun');
-      } else if (st === 'windup') dmg *= 0.6;
-      else if (this.isOpen()) dmg *= 1.6;
+        this.stunLen = 46; this.openHits = 1; this.go('stun');
+      } else if (st === 'windup') dmg *= dmgCfg('windupMultiplier', 0.6);
+      else if (this.isOpen()) dmg *= dmgCfg('openMultiplier', 1.35);
 
       this.hp -= dmg; this.flash = 7; this.shake = 8;
       this.combo++; this.comboT = 70;
+
+      // Punch-Out style: an opening only lasts a few clean hits, then he covers up again.
+      const wasOpen = this.isOpen() || st === 'hurt';
+      if (wasOpen && ++this.openHits >= dmgCfg('maxHitsPerOpening', 4)) {
+        this.sp = null; this.spOpen = false; this.openHits = 0;
+        this.toIdle(0.8);
+        f.popup('GUARD UP!', 128, 58, '#cfd8dc');
+        return { r, dmg };
+      }
       if (st === 'idle' || st === 'hurt') {
+        if (st === 'idle') this.openHits = 1;
         this.go('hurt');
         if (this.combo >= 4) this.retaliate = true;
       }

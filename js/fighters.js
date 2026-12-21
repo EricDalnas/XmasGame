@@ -53,10 +53,16 @@
   const BACK_FEET_Y = 282; // the player's boots sit below the bottom of the screen
   const DODGE_HOLD = 24, DODGE_EXTRA = 20; // frames a dodge avoids punches: a tap, plus extra while the direction is held
 
+  // Stamina tuning lives in js/config.js under balance.stamina.
+  const stam = (key, fallback) => Number(XG.cfg('balance.stamina.' + key, fallback));
+
   class Player {
     constructor(ch) { this.ch = ch; this.maxHp = 100; this.reset(); }
 
-    reset() { this.hp = this.maxHp; this.hearts = 15; this.stars = 0; this.resetRound(); }
+    reset() { this.hp = this.maxHp; this.hearts = stam('startHearts', 12); this.stars = 0; this.resetRound(); }
+
+    tired() { return this.hearts <= 0; }
+    addHearts(n) { this.hearts = Math.min(stam('maxHearts', 20), this.hearts + n); }
 
     resetRound() {
       this.state = 'idle'; this.t = 0; this.dodgeDir = null; this.side = 'L'; this.high = false;
@@ -77,7 +83,8 @@
         case 'idle':
           this.blocking = canAct && I.held('down');
           if (canAct) {
-            if (this.hearts < 4 && ++this.regenT >= 100) { this.hearts++; this.regenT = 0; }
+            // TIRED: catch your breath. +1 heart after ~2 s of standing idle.
+            if (this.tired() && ++this.regenT >= stam('tiredRegenDelayFrames', 120)) { this.hearts++; this.regenT = 0; }
             if (I.consume('left', 6)) this.startDodge('left');
             else if (I.consume('right', 6)) this.startDodge('right');
             else if (I.consume('punchL', 6)) this.startPunch('L', f);
@@ -123,7 +130,7 @@
     startDodge(dir) { this.dodgeDir = dir; this.go('dodge'); this.dodgeExt = 0; this.blocking = false; XG.audio.sfx('whoosh'); }
 
     startPunch(side, f) {
-      if (this.hearts <= 0) { XG.audio.sfx('tired'); f.popup('TIRED', 128, 168, '#ff8080'); return; }
+      if (this.tired()) { XG.audio.sfx('tired'); f.popup(XG.cfg('balance.stamina.tiredText', 'TIRED!'), 128, 168, '#ff8080'); return; }
       this.side = side; this.high = XG.input.held('up'); this.go('punch'); XG.audio.sfx('swing');
     }
 
@@ -134,14 +141,19 @@
 
     takeHit(dmg, f) {
       this.hp -= dmg;
-      this.hearts = Math.max(0, this.hearts - 2);
+      this.hearts = Math.max(0, this.hearts - stam('hitTakenCost', 3));
       this.stars = Math.max(0, this.stars - 1);
       this.hitDir = Math.random() < 0.5 ? -1 : 1;
       this.hurtFlash = 8;
       this.go('hurt');
     }
 
-    tint() { return this.hurtFlash > 0 ? 'rgba(255,40,40,0.55)' : null; }
+    // Hurt flash wins; otherwise a tired fighter blinks pink.
+    tint() {
+      if (this.hurtFlash > 0) return 'rgba(255,40,40,0.55)';
+      if (this.tired() && Math.floor(this.t / 8) % 2 === 0) return 'rgba(255,120,190,0.4)';
+      return null;
+    }
 
     draw(c) {
       const key = this.ch.backSprite, img = key && XG.assets.sprites[key];
