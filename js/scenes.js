@@ -2,22 +2,31 @@
   const XG = (window.XG = window.XG || {});
   const O = { align: 'center', outline: '#000' };
 
-  function face(c, id, kind, x, y, scale) {
+  function face(c, id, kind, x, y, scale, smooth) {
     const im = XG.assets.faces[id] && XG.assets.faces[id][kind];
     scale = scale || 1;
-    if (im) { c.imageSmoothingEnabled = false; c.drawImage(im, x, y, im.width * scale, im.height * scale); }
-    else { XG.rect(c, x, y, 26 * scale, 26 * scale, '#555'); }
+    if (im) {
+      c.imageSmoothingEnabled = !!smooth;
+      if (smooth) c.imageSmoothingQuality = 'high';
+      c.drawImage(im, x, y, Math.round(im.width * scale), Math.round(im.height * scale));
+      c.imageSmoothingEnabled = false;
+    } else { XG.rect(c, x, y, Math.round(26 * scale), Math.round(26 * scale), '#555'); }
   }
 
   // state (optional): 'clean' | 'bruised' | 'battered' picks the beat-up portrait sprite.
   function framedFace(c, id, kind, x, y, scale, border, state) {
     const beatUp = kind === 'portrait' && state && state !== 'clean' ? XG.portraitFor(id, state) : null;
     const im = beatUp || (XG.assets.faces[id] && XG.assets.faces[id][kind]);
-    const w = (im ? im.width : 26) * scale, h = (im ? im.height : 26) * scale;
+    const w = Math.round((im ? im.width : 26) * scale), h = Math.round((im ? im.height : 26) * scale);
+    const smooth = scale < 1;
     XG.rect(c, x - 3, y - 3, w + 6, h + 6, border || '#fff');
     XG.rect(c, x - 2, y - 2, w + 4, h + 4, '#000');
-    if (beatUp) { c.imageSmoothingEnabled = false; c.drawImage(beatUp, x, y, w, h); }
-    else face(c, id, kind, x, y, scale);
+    if (beatUp) {
+      c.imageSmoothingEnabled = smooth;
+      if (smooth) c.imageSmoothingQuality = 'high';
+      c.drawImage(beatUp, x, y, w, h);
+      c.imageSmoothingEnabled = false;
+    } else face(c, id, kind, x, y, scale, smooth);
   }
 
   function santaHat(c, x, y, w) {
@@ -257,11 +266,11 @@
       XG.text(c, XG.cfg('title.line2', 'KNOCKOUT!!'), 128, 66 + bob, '#ffd23f', { scale: 4, align: 'center', outline: '#000' });
       XG.text(c, XG.cfg('title.subtitle', 'CHRISTMAS FIGHT NIGHT'), 128, 104, '#fff', { align: 'center', shadow: '#000' });
 
-      const n = this.playable.length, sc = n <= 4 ? 2 : 1, w = 26 * sc, gap = n <= 4 ? 8 : 4;
+      const n = this.playable.length, w = n <= 4 ? 52 : 26, gap = n <= 4 ? 8 : 4;
       const x0 = Math.round((256 - (n * w + (n - 1) * gap)) / 2);
       this.playable.forEach((ch, i) => {
         const y = 124 + Math.round(Math.sin(this.t * 0.08 + i) * 3);
-        framedFace(c, ch.id, 'mini', x0 + i * (w + gap), y, sc);
+        framedFace(c, ch.id, 'portrait', x0 + i * (w + gap), y, w / 64);
       });
       // Difficulty selector: < EASY / NORMAL / HARD >
       const d = this.difficultyBox(), dOn = this.titleSel === 2;
