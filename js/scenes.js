@@ -394,7 +394,8 @@
 
     playTravelPreview() {
       XG.audio.sfx('select');
-      this.startTravelCutscene('jeff', () => this.openTestMenu('title'));
+      const who = this.playable[this.testMe];
+      this.startTravelCutscene(XG.hasTravelCutscene(who.id) ? who.id : 'jeff', () => this.openTestMenu('title'));
     }
 
     draw_test(c) {
@@ -444,7 +445,7 @@
       const on4 = this.testRow === 4;
       XG.rect(c, 62, 204, 132, 13, on4 ? '#ffd23f' : '#3a3a6a');
       XG.rect(c, 64, 205, 128, 11, '#161642');
-      XG.text(c, XG.cfg('travelCutscenes.jeff.freePlayButton', 'JEFF CUTSCENE'), 128, 207, on4 ? '#ffd23f' : '#cfd8ff', { align: 'center' });
+      XG.text(c, XG.cfg('travelCutscenes.freePlayButton', 'TRAVEL CUTSCENE'), 128, 207, on4 ? '#ffd23f' : '#cfd8ff', { align: 'center' });
     }
 
     // ------------------------------------------------- vs (Tale of the Tape)

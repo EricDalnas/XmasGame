@@ -111,6 +111,7 @@
     spTrick: () => { tone(880, 0.07, { vol: 0.2 }); tone(1175, 0.09, { vol: 0.2, delay: 0.08 }); },
     spSnap: () => tone(1760, 0.05, { vol: 0.18 }),
     spCash: () => { tone(1976, 0.06, { vol: 0.2 }); tone(2637, 0.14, { vol: 0.22, delay: 0.06 }); noise(0.12, { filter: 'highpass', freq: 4000, vol: 0.08, delay: 0.06 }); },
+    bump: () => { noise(0.12, { freq: 400, vol: 0.45 }); tone(110, 0.12, { slide: -50, vol: 0.3 }); },
     jump: () => tone(420, 0.14, { slide: 500, vol: 0.18 }),
     land: () => { noise(0.06, { filter: 'highpass', freq: 3500, vol: 0.14 }); tone(160, 0.06, { slide: -60, vol: 0.15 }); },
     skid: () => noise(0.35, { filter: 'highpass', freq: 2500, vol: 0.16 }),

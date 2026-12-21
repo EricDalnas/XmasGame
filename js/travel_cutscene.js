@@ -14,7 +14,14 @@
     house: 'assets/sprites/judy_house.png',
     truck: 'assets/sprites/jeff_truck.png',
     daughter: 'assets/sprites/jeff_daughter.png',
-    blade: 'assets/sprites/jeff_blade.png'
+    blade: 'assets/sprites/jeff_blade.png',
+    jeremy: 'assets/sprites/jeremy_pull.png',
+    plow: 'assets/sprites/jeremy_plow_truck.png',
+    bike: 'assets/sprites/eric_bike.png',
+    pack: 'assets/sprites/eric_pack.png',
+    boy: 'assets/sprites/eric_boy.png',
+    kevinTruck: 'assets/sprites/kevin_truck.png',
+    ball: 'assets/sprites/soccer_ball.png'
   };
   const img = {};
   let loading = null;
@@ -271,7 +278,168 @@
   };
   function A1of() { return cfg('jeff', 'act1Frames', 168); }
 
-  const CUTSCENES = { jeff: JEFF };
+
+  // ---------- Jeremy, Eric and Kevin: one scrolling trip to Judy's house ----------
+  // Each brother supplies drawCast(c, s, stopped) and optional update(s); the shared
+  // code below scrolls the street, slows down, and stops in front of Judy's house.
+  const HOUSE_STOP = 1010;
+  const PACK = {   // eric_pack.png layout: [x, width, height] for frame A; frame B is +width
+    older: [0, 16, 36], young: [32, 14, 28], son: [60, 16, 38], doodleWhite: [92, 26, 18], doodleTri: [144, 26, 20]
+  };
+  function packFrame(c, key, f, x, y) {
+    const [sx, w, h] = PACK[key];
+    if (img.pack) c.drawImage(img.pack, sx + (f ? w : 0), 38 - h, w, h, Math.round(x), Math.round(y), w, h);
+  }
+  function drawHouse(c, s) {
+    const hx = Math.round(HOUSE_STOP - s.scroll + 10);
+    if (hx < W + 20 && img.house) c.drawImage(img.house, hx, GROUND + 2 - img.house.height);
+  }
+  function steam(c, x, y, t, n) {
+    for (let i = 0; i < n; i++) {
+      const k = (t * 0.8 + i * 16) % 64;
+      c.fillStyle = k > 48 ? 'rgba(230,235,245,0.45)' : 'rgba(235,240,250,0.85)';
+      c.beginPath(); c.arc(x + Math.sin(k * 0.15 + i) * 4 + k * 0.08, y - k * 0.55, 2 + k * 0.07, 0, Math.PI * 2); c.fill();
+    }
+  }
+  function arrivalCaption(c, s, id) {
+    caption(c, cfg(id, 'caption2', ["MADE IT TO JUDY'S!", "TIME FOR THE MAIN EVENT!"]), '#ffd23f');
+    if (s.phaseT > cfg(id, 'finalDelayFrames', 60) && Math.floor(s.t / 28) % 2 === 0) {
+      XG.text(c, XG.isTouch ? 'TAP TO CONTINUE' : 'PRESS ENTER TO CONTINUE', 128, 5, '#fff', { align: 'center', outline: '#000' });
+    }
+  }
+
+  function makeTrip(id, spec) {
+    return {
+      obstacles: [],
+      houseStop: HOUSE_STOP,
+      update(s) {
+        if (s.phase === 'truck') { s.phase = 'ride'; s.phaseT = 0; }   // these trips start straight on the road
+        if (s.phase === 'ride') {
+          const remain = HOUSE_STOP - s.scroll;
+          s.scroll += remain < 150 ? Math.max(0.6, spec.speed * remain / 150) : spec.speed;
+          if (remain <= 0.6) { s.scroll = HOUSE_STOP; s.phase = 'arrive'; s.phaseT = 0; s.skid = 20; XG.audio.sfx('skid'); }
+        }
+        if (s.phase === 'arrive' && s.skid > 0) s.skid--;
+        if (spec.update) spec.update(s);
+      },
+      draw(c, s) {
+        const t = s.t, sc = s.scroll;
+        nightSky(c); stars(c, t, sc); hills(c, sc); farRow(c, sc);
+        street(c, sc); lamps(c, sc);
+        drawHouse(c, s);
+        const stopped = s.phase === 'arrive';
+        spec.drawCast(c, s, stopped);
+        if (stopped) arrivalCaption(c, s, id);
+        else caption(c, cfg(id, 'caption1', spec.caption), spec.captionCol || '#ffd23f');
+        if (spec.overlay) spec.overlay(c, s);
+      }
+    };
+  }
+
+  // ----- Jeremy: pulls the steaming plow truck with his 3 girls in the bed -----
+  const JEREMY = makeTrip('jeremy', {
+    speed: 1.5,
+    caption: ['PLOW TRUCK OVERHEATED...', 'THE WALL PULLS IT HIMSELF!'],
+    drawCast(c, s, stopped) {
+      const t = s.t;
+      const strain = stopped ? 0 : Math.floor(t / 8) % 3;
+      const bob = !stopped && strain === 1 ? 1 : 0;
+      const tx = 22, ty = GROUND + 2 - 52;
+      const jx = 150, jy = GROUND + 1 - 46;
+      frame(c, img.plow, Math.floor(t / 16) % 2, 124, 52, tx, ty);
+      steam(c, tx + 92, ty + 20, t, 4);
+      // tow rope from the hitch to Jeremy's shoulder, sagging a little
+      c.strokeStyle = '#8a5a30'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(tx + 2, ty + 33); c.quadraticCurveTo((tx + jx) / 2 + 20, ty + 44, jx + 22, jy + 17 + bob); c.stroke();
+      frame(c, img.jeremy, strain, 44, 46, jx, jy + bob);
+    }
+  });
+
+  // ----- Eric: mountain bike with headlight, 3 kids and 2 doodles chasing -----
+  const ERIC = makeTrip('eric', {
+    speed: 2.4,
+    caption: 'KING ERIC LEADS THE PACK!',
+    captionCol: '#4dd0ff',
+    update(s) {
+      if (s.phase === 'arrive' && s.boyX == null) s.boyX = -14;
+      if (s.boyX != null && s.boyX < 24) s.boyX += 1.4;   // the 5-year-old runs in from off the left edge
+    },
+    drawCast(c, s, stopped) {
+      const t = s.t;
+      const run = stopped ? 0 : Math.floor(t / 7) % 2;
+      const pedal = stopped ? 0 : Math.floor(t / 6) % 2;
+      const bx = 150, by = GROUND + 1 - 44;
+      // headlight beam on the road ahead
+      c.fillStyle = 'rgba(255,244,180,0.22)';
+      c.beginPath(); c.moveTo(bx + 42, by + 18); c.lineTo(bx + 120, by + 30); c.lineTo(bx + 120, by + 46); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,250,210,0.18)';
+      c.beginPath(); c.ellipse(bx + 95, GROUND - 2, 30, 4, 0, 0, Math.PI * 2); c.fill();
+      // dogs sprinting alongside, kids running behind
+      const hop = (k) => stopped ? 0 : -Math.abs(Math.round(Math.sin((t + k) * 0.25) * 2));
+      packFrame(c, 'doodleWhite', run, 112, GROUND - 18 + hop(0));
+      packFrame(c, 'older', run, 78, GROUND + 1 - 36 + hop(3));
+      packFrame(c, 'son', run ^ 1, 52, GROUND + 1 - 38 + hop(6));
+      packFrame(c, 'young', run, 30, GROUND + 1 - 28 + hop(9));
+      packFrame(c, 'doodleTri', run ^ 1, 4, GROUND - 20 + hop(2));
+      frame(c, img.bike, pedal, 54, 44, bx, by + (stopped ? 0 : run));
+      // arrival: the little 5-year-old catches up
+      if (stopped && s.boyX != null) {
+        const running = s.boyX < 24;
+        const f = running ? Math.floor(t / 6) % 2 : 0;
+        if (img.boy) c.drawImage(img.boy, f * 12, 0, 12, 24, Math.round(s.boyX), GROUND + 1 - 24 - (running ? f : 0), 12, 24);
+      }
+    }
+  });
+
+  // ----- Kevin: speeding truck, bumps, soccer balls bouncing out, LATE clock -----
+  const KEVIN = makeTrip('kevin', {
+    speed: 3.0,
+    caption: ["WE'RE LATE AGAIN!!", 'WATCH THE SOCCER BALLS!'],
+    update(s) {
+      s.balls = s.balls || [];
+      s.bumps = s.bumps || [];
+      // road bumps scroll by; hitting one bounces the truck and pops soccer balls out of the bed
+      if (s.phase === 'ride' && HOUSE_STOP - s.scroll > 170) {
+        s.nextBump = s.nextBump == null ? 90 : s.nextBump;
+        if (s.t >= s.nextBump) {
+          s.nextBump = s.t + 70;
+          s.bounceT = 14;
+          XG.audio.sfx('bump');
+          const n = 1 + (s.t % 2);
+          for (let i = 0; i < n; i++) s.balls.push({ x: 40 + i * 8, y: GROUND - 30, vx: -1.6 - Math.random(), vy: -3.2 - i * 0.4, bounces: 0 });
+        }
+      }
+      if (s.bounceT > 0) s.bounceT--;
+      s.balls.forEach((b) => {
+        b.x += b.vx - (s.phase === 'ride' ? 1.2 : 0);
+        b.y += b.vy; b.vy += 0.22;
+        if (b.y >= GROUND - 6 && b.vy > 0) { b.y = GROUND - 6; b.vy = -b.vy * 0.55; b.bounces++; }
+      });
+      s.balls = s.balls.filter((b) => b.x > -10 && b.bounces < 6);
+    },
+    drawCast(c, s, stopped) {
+      const t = s.t;
+      (s.balls || []).forEach((b) => { if (img.ball) c.drawImage(img.ball, Math.round(b.x), Math.round(b.y)); });
+      const bounce = s.bounceT > 0 ? -Math.round(Math.abs(Math.sin(s.bounceT * 0.45)) * 4) : 0;
+      const tx = 70, ty = GROUND + 2 - 52 + bounce;
+      frame(c, img.kevinTruck, Math.floor(t / 8) % 2, 120, 52, tx, ty);
+      // Kevin's nervous sweat drops
+      if (Math.floor(t / 10) % 3 !== 2) {
+        const dx = tx + 75, dy = ty + 9 + (t % 10) * 0.3;
+        rect(c, dx, dy, 1, 2, '#8ad8ff'); rect(c, tx + 62, dy + 2, 1, 2, '#8ad8ff');
+      }
+    },
+    overlay(c, s) {
+      // flashing red digital clock: LATE! 7:48 PM ticking up to 7:51 PM
+      const mins = Math.min(51, 48 + Math.floor(s.t / 150));
+      const flash = Math.floor(s.t / 15) % 2 === 0;
+      rect(c, 176, 6, 74, 22, '#200000');
+      rect(c, 177, 7, 72, 20, flash ? '#500808' : '#300404');
+      XG.text(c, 'LATE! 7:' + mins + ' PM', 213, 13, flash ? '#ff3030' : '#a01818', { align: 'center' });
+    }
+  });
+
+  const CUTSCENES = { jeff: JEFF, jeremy: JEREMY, eric: ERIC, kevin: KEVIN };
   XG.hasTravelCutscene = (id) => !!CUTSCENES[id] && XG.cfg('travelCutscenes.enabled', true) !== false;
 
   // A running cutscene. onDone is called once the player continues from the final frame.

@@ -101,7 +101,20 @@ window.XG_CONFIG = {
       prompt: 'PRESS ENTER TO CONTINUE',
       touchPrompt: 'TAP TO CONTINUE',
       freePlayButton: 'JEFF CUTSCENE'
-    }
+    },
+    jeremy: {
+      caption1: ['PLOW TRUCK OVERHEATED...', 'THE WALL PULLS IT HIMSELF!'],
+      caption2: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!']
+    },
+    eric: {
+      caption1: 'KING ERIC LEADS THE PACK!',
+      caption2: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!']
+    },
+    kevin: {
+      caption1: ["WE'RE LATE AGAIN!!", 'WATCH THE SOCCER BALLS!'],
+      caption2: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!']
+    },
+    freePlayButton: 'TRAVEL CUTSCENE'
   },
 
   /* ---------- Bout titles (Tale of the Tape cutscene) ---------- */
