@@ -1003,7 +1003,26 @@ def make_kevin_truck():
         p.line([(83, 19), (87, 22)], '#20242c', 2)    # steering wheel
         p.rect(62, 11, 63, 22, '#1a1e28')
         p.line([(82, 24), (82, 48)], B_SH)
-        p.rect(84, 28, 90, 30, '#dce4f0')
+        p.rect(84, 26, 90, 28, '#dce4f0')
+        # Winged (JW) circular logo on Kevin's cab door!
+        lx, ly = 75, 36
+        p.ell([lx - 9, ly - 9, lx + 9, ly + 9], '#0a0c12', '#ffffff')
+        # left & right swept wings
+        p.line([(lx - 7, ly - 2), (lx - 4, ly - 1)], '#ffffff')
+        p.line([(lx - 7, ly), (lx - 4, ly)], '#ffffff')
+        p.line([(lx - 6, ly + 2), (lx - 4, ly + 1)], '#ffffff')
+        p.line([(lx + 4, ly - 1), (lx + 7, ly - 2)], '#ffffff')
+        p.line([(lx + 4, ly), (lx + 7, ly)], '#ffffff')
+        p.line([(lx + 4, ly + 1), (lx + 6, ly + 2)], '#ffffff')
+        # crisp miniature 'JW' in center
+        # J
+        p.line([(lx - 2, ly - 2), (lx - 2, ly + 2)], '#ffffff')
+        p.px(lx - 3, ly + 2, '#ffffff')
+        # W
+        p.line([(lx, ly - 2), (lx, ly + 2)], '#ffffff')
+        p.px(lx + 1, ly + 1, '#ffffff')
+        p.line([(lx + 2, ly - 2), (lx + 2, ly + 2)], '#ffffff')
+        p.line([(lx, ly + 2), (lx + 2, ly + 2)], '#ffffff')
         # hood + chrome grille + bright headlight + chrome bumper
         p.hgrad(102, 24, 126, 42, [B_LT, B_MID, B_DK, B_SH], dither=True)
         p.line([(102, 24), (126, 24)], B_HI)
