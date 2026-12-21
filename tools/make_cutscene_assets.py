@@ -2,7 +2,7 @@
 """Pixel-art assets for the Punch-Out-style travel cutscenes (see js/travel_cutscene.js).
 
   assets/sprites/judy_house.png     Judy's house (41) on Christmas Eve, night
-  assets/sprites/jeff_daughter.png  Jeff's daughter, 2 frames: 0 = peace sign + ice cream, 1 = waving
+  assets/sprites/jeff_daughter.png  Jeff's daughter, 2 frames: 0 = waving (arm up), 1 = waving (arm out)
   assets/sprites/jeff_truck.png     Jeff's pickup with the smashed front, side view, facing right
   assets/sprites/jeff_blade.png     Jeff on rollerblades, 3 frames: stride A, stride B, jump
 
@@ -211,7 +211,7 @@ def make_house():
     p.px(131, 112, '#2a2a2a')
     p.rect(116, 87, 136, 87, K)
     # house number 41
-    for dx, glyph in ((0, ['#.#', '#.#', '###', '..#', '..#']), (4, ['#.#', '#.#', '#.#', '###', '..#'])):
+    for dx, glyph in ((0, ['#.#', '#.#', '###', '..#', '..#']), (4, ['.#.', '##.', '.#.', '.#.', '###'])):
         for gy, row in enumerate(glyph):
             for gx, ch in enumerate(row):
                 if ch == '#':
@@ -291,78 +291,83 @@ def make_house():
 
 
 # ---------------------------------------------------------------- Jeff's daughter
-# 36 x 44, two frames: 0 = peace sign + ice cream cone, 1 = waving + ice cream cone.
-# Head and torso are shared; the arms differ per frame.
+# 36 x 37 frame, two frames: 0 = arm up waving, 1 = arm out waving. Same drawing, different arm.
+# Small kid-sized girl (~24px tall) sitting in the truck bed: light brown ponytail,
+# pink sleeveless top, big smile, waving. No ice cream.
 DAUGHTER_PAL = {
     'k': '#2a1a12', 'h': '#a8743e', 'H': '#c99256', 'l': '#e0b276',
     's': '#f6d3ae', 'S': '#dba982', 'e': '#2b4a6a', 'w': '#ffffff',
-    'm': '#c8323c', 'p': '#f4a0c0', 'P': '#d8789e',
-    'c': '#e8d49a', 'C': '#c9ad6a', 'i': '#fbf6e6', 'I': '#e2dcc8',
-    'r': '#ff4f6a', 'g': '#3fd05a', 'b': '#4aa0ff', 'y': '#ffd23f', 'n': '#ff9a2a',
+    'm': '#c8323c', 'p': '#f4a0c0', 'P': '#d8789e', 'r': '#ff6f9a',
 }
-DAUGHTER_HEAD = [
-    ".................kkkkk..............",
-    "...............kkhHHHhkk............",
-    "..............khHHlllHhhk...........",
-    ".............khHlHHHHHlhhk..........",
-    "............kkhhHHHHHHhhkk..........",
-    "...........kHHkhhHHHHhhkHHk.........",
-    "...........kHhkhHHHHHHhkHhk.........",
-    "...........khhksssssssskhhk.........",
-    "............khksssssssskHk..........",
-    "............khksssssssskHk..........",
-    ".............kssssssssssk...........",
-    ".............ksseesseessk...........",
-    ".............ksssesssessk...........",
-    ".............kSsssSSsssSk...........",
-    "..............ksmmmmmsk.............",
-    "..............ksmwwwmsk.............",
-    "...............kSmmmSk..............",
-    "...............kksssSk..............",
-    "..........kkkkkkksSSkkkkkkk.........",
-    "..........kpppppppppppppppk.........",
-    "..........kppPpppppppppPppk.........",
-    "..........kppPpppppppppPppk.........",
+DAUGHTER_BODY = [
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
+    "...............kkkkkk...............",
+    ".............kkhHHHHhkk.............",
+    "............khHHlllHHhhk............",
+    ".....kkk....khHHHHHHHhhk............",
+    "....kHHhkk..khHHHHHHHhhk............",
+    "....khHHhhk.khhsssssshhk............",
+    ".....khHHhk.khsssssssshk............",
+    "......khhk..kssssssssssk............",
+    ".......kkk..ksessssesesk............",
+    "............kSssssssssSk............",
+    ".............ksmmwwmmsk.............",
+    ".............kSssmmmssSk............",
+    "..............kksssskk..............",
+    ".............kpppkSSkppk............",
+    ".............kpPppppppPk............",
+    ".............kpPppppppPk............",
+    ".............kpppppppppk............",
+    ".............kPpppppppPk............",
+    ".............kkkkkkkkkkk............",
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
 ]
-DAUGHTER_PEACE = [
-    "..kk..kk..kpPpppppppppppPpk.........",
-    "..ksk.ksk.kpPpppppppppppPpk.........",
-    "..ksk.ksk.kpppppppppppppppk..kkkk...",
-    "..kskkskk.kpppppppppppppppk.kiiiik..",
-    "..ksssssk.kPppppppppppppPk.kirgbyk..",
-    "...kssssk.kPppppppppppppPkkiirniik..",
-    "...ksssk..kppppppppppppppkkiiiiIIk..",
-    "....kssk..kppppppppppppppkskIIIIIk..",
-    "....ksssk.kppppppppppppppksskIIIk...",
-    ".....ksskkpppppppppppppppkssskIk....",
-    ".....kssskppppppppppppppppksscCk....",
-    "......kssskPpppppppppppPk.ksccck....",
-    "......kSssskppppppppppppk..kcCk.....",
-    ".......kSsspppppppppppppk...kck.....",
-    "........kkkkkkkkkkkkkkkkk....k......",
+# waving arms, stamped on top: frame 0 arm raised, frame 1 arm swung outward
+DAUGHTER_ARM_UP = [
+    "..kk..",
+    ".kssk.",
+    ".kssk.",
+    ".ksssk",
+    "..kssk",
+    "..kSsk",
+    "...kkk",
 ]
-DAUGHTER_WAVE = [
-    "...kkkkk..kpPpppppppppppPpk.........",
-    "..ksssssk.kpPpppppppppppPpk.........",
-    "..ksSSSsk.kpppppppppppppppk..kkkk...",
-    "..ksSSSsk.kpppppppppppppppk.kiiiik..",
-    "...kssssk.kPppppppppppppPk.kirgbyk..",
-    "....kssk..kPppppppppppppPkkiirniik..",
-    "....kssk..kppppppppppppppkkiiiiIIk..",
-    "....kssk..kppppppppppppppkskIIIIIk..",
-    "....ksssk.kppppppppppppppksskIIIk...",
-    ".....ksskkpppppppppppppppkssskIk....",
-    ".....kssskppppppppppppppppksscCk....",
-    "......kssskPpppppppppppPk.ksccck....",
-    "......kSssskppppppppppppk..kcCk.....",
-    ".......kSsspppppppppppppk...kck.....",
-    "........kkkkkkkkkkkkkkkkk....k......",
+DAUGHTER_ARM_OUT = [
+    "kk.......",
+    "ksskkkk..",
+    ".ksssssk.",
+    "..kkkkkk.",
 ]
 
 
 def make_daughter():
-    frames = [from_ascii(DAUGHTER_HEAD + f, DAUGHTER_PAL) for f in (DAUGHTER_PEACE, DAUGHTER_WAVE)]
-    w, h = frames[0].size
+    base = from_ascii(DAUGHTER_BODY, DAUGHTER_PAL)
+    frames = []
+    for i in range(2):
+        f = base.copy()
+        arm, x, y = (DAUGHTER_ARM_UP, 7, 19) if i == 0 else (DAUGHTER_ARM_OUT, 4, 25)
+        for ay, row in enumerate(arm):
+            for ax, ch in enumerate(row):
+                if ch != '.':
+                    f.putpixel((x + ax, y + ay), rgb(DAUGHTER_PAL[ch]))
+        frames.append(f)
+    w, h = 36, 37
     sheet = Image.new('RGBA', (w * 2, h), (0, 0, 0, 0))
     for i, f in enumerate(frames):
         sheet.paste(f, (i * w, 0))
@@ -375,54 +380,62 @@ def make_daughter():
 def make_truck():
     W, H = 100, 46
     p = Pen(W, H)
-    K = '#101018'
-    RED, RED_DK, RED_LT = '#b8242a', '#7e161c', '#dc4040'
+    K = '#0c0c12'
+    GRY, GRY_DK, GRY_LT, GRY_MID = '#4a4f5a', '#2f333c', '#6b7280', '#3c414b'
 
     # truck bed (left), open top
-    p.rect(2, 17, 44, 36, RED)
-    p.rect(2, 17, 44, 18, RED_LT)
-    p.rect(2, 22, 44, 35, RED_DK)
-    p.rect(3, 20, 43, 21, '#5a0e14')           # inside of the bed, shadowed
-    p.rect(1, 15, 4, 36, RED)                   # tailgate rear edge
+    p.rect(1, 15, 44, 36, GRY)
+    p.rect(2, 17, 44, 18, GRY_LT)              # top rail highlight
+    p.rect(2, 23, 44, 35, GRY_MID)
+    p.rect(3, 19, 43, 22, '#1a1c22')           # inside of the bed, shadowed
     p.line([(1, 15), (1, 36)], K)
     for x in range(8, 42, 7):                  # bed panel ridges
-        p.line([(x, 24), (x, 34)], '#6a1016')
-    p.rect(30, 27, 37, 28, '#d8d8d8')          # bed handle
+        p.line([(x, 24), (x, 34)], GRY_DK)
+    p.rect(30, 27, 37, 28, '#b8bcc4')          # bed handle
+    p.line([(1, 15), (44, 15)], K)
 
     # cab
-    p.poly([(44, 36), (44, 8), (48, 4), (70, 4), (76, 17), (80, 18), (80, 36)], RED)
+    p.poly([(44, 36), (44, 8), (48, 4), (70, 4), (76, 17), (80, 18), (80, 36)], GRY)
     p.line([(44, 8), (48, 4), (70, 4), (76, 17)], K)
     p.line([(44, 8), (44, 36)], K)
-    p.rect(45, 5, 69, 6, SNOW := '#eef3fc')    # snow on the cab roof
+    p.rect(45, 5, 69, 6, '#eef3fc')            # snow on the cab roof
     p.poly([(48, 8), (68, 8), (72, 16), (48, 16)], '#9fd0ee')   # side window
     p.poly([(50, 9), (56, 9), (52, 15), (49, 15)], '#d8f0ff')
     p.rect(59, 8, 60, 16, K)                   # window pillar
-    p.rect(46, 17, 74, 18, RED_LT)
-    p.rect(66, 20, 70, 21, '#e0e0e0')          # door handle
-    p.line([(64, 18), (64, 35)], '#7e161c')   # door gap
+    p.rect(46, 17, 74, 18, GRY_LT)
+    p.rect(46, 30, 78, 35, GRY_DK)             # lower body shade
+    p.rect(66, 20, 70, 21, '#c8ccd4')          # door handle
+    p.line([(64, 18), (64, 35)], GRY_DK)       # door gap
     p.rect(76, 14, 79, 17, '#202028')          # mirror
 
-    # hood: crumpled, buckled up in the middle
-    p.poly([(80, 18), (88, 13), (92, 17), (97, 19), (97, 23), (80, 23)], RED)
-    p.line([(80, 18), (88, 13), (92, 17), (97, 19)], K)
-    p.line([(85, 17), (88, 15), (90, 18)], RED_LT)
-    p.line([(90, 21), (95, 20)], '#5a0e14')
-    p.line([(82, 21), (86, 20)], '#5a0e14')
+    # hood: buckled up into a sharp crumpled peak, with crease lines
+    p.poly([(80, 18), (84, 15), (87, 8), (90, 14), (93, 11), (96, 18), (96, 24), (80, 24)], GRY)
+    p.line([(80, 18), (84, 15), (87, 8), (90, 14), (93, 11), (96, 18)], K)
+    p.line([(87, 9), (86, 17)], GRY_LT)        # ridge highlight
+    p.line([(88, 10), (90, 20)], GRY_DK)
+    p.line([(92, 13), (94, 21)], GRY_LT)
+    p.line([(81, 21), (85, 19), (86, 22)], '#15171c')
+    p.line([(90, 19), (95, 22)], '#15171c')
 
-    # smashed front: pushed-in grille, crooked bumper, cracked headlight
-    p.poly([(97, 19), (99, 22), (98, 30), (96, 33), (94, 30), (96, 25)], '#3a3a44')
-    p.line([(97, 22), (95, 26), (97, 29)], '#8a8a96')
-    p.rect(93, 24, 98, 27, '#c8d4dc')          # headlight, cracked
-    p.line([(94, 24), (96, 27)], '#404858')
-    p.px(97, 25, '#fff4b8')
-    p.poly([(90, 33), (99, 31), (99, 34), (95, 36), (90, 36)], '#a8a8b0')   # crooked bumper
-    p.line([(90, 33), (99, 31)], '#e0e0e8')
-    p.rect(93, 37, 95, 39, '#202028')          # dangling bit
-    p.rect(80, 23, 94, 33, RED_DK)
-    p.line([(80, 26), (93, 28)], '#5a0e14')
+    # smashed front: caved-in grille, broken headlight, fender pushed back
+    p.poly([(96, 18), (99, 21), (97, 25), (99, 28), (96, 32), (93, 30), (95, 25), (93, 21)], GRY_DK)
+    p.line([(96, 18), (99, 21), (97, 25), (99, 28), (96, 32)], K)
+    p.rect(92, 23, 96, 26, '#8c98a4')          # smashed headlight
+    p.px(93, 24, '#e8f0f8'); p.px(95, 25, '#3a4048')
+    p.line([(92, 27), (95, 29)], '#15171c')
+    p.rect(80, 24, 92, 33, GRY_MID)
+    p.line([(81, 27), (90, 26)], GRY_DK)
+    p.line([(82, 31), (91, 30)], GRY_DK)
+
+    # bent bumper: twisted, one end hanging down
+    p.poly([(86, 33), (95, 33), (99, 35), (98, 37), (94, 36), (90, 38), (86, 36)], '#9aa0aa')
+    p.line([(86, 33), (95, 33), (99, 35)], '#d0d4dc')
+    p.line([(86, 36), (90, 38), (94, 36), (98, 37)], K)
+    p.poly([(95, 37), (98, 38), (97, 42), (95, 41)], '#6a707a')   # hanging piece
+    p.line([(97, 42), (95, 41)], K)
 
     # rocker panel
-    p.rect(2, 35, 92, 37, '#4a0c10')
+    p.rect(2, 35, 86, 37, '#1e2128')
 
     # wheels
     for cx in (18, 76):
@@ -430,132 +443,175 @@ def make_truck():
         p.ell([cx - 6, 30, cx + 6, 42], '#1c1c22')
         p.ell([cx - 3, 33, cx + 3, 39], '#b8bcc4')
         p.ell([cx - 1, 35, cx + 1, 37], '#5a5e66')
-    # outlines
-    p.line([(2, 17), (44, 17)], K)
-    p.line([(2, 36), (11, 36)], K)
     p.save('jeff_truck.png')
 
 
 # --------------------------------------------------------- Jeff on rollerblades
-# 36 x 46, facing right. Frames: 0 = stride A, 1 = stride B, 2 = jump (knees tucked).
-# Jeff: short brown curly hair, bare chest, blue trunks with white side stripes,
-# red gloves, white socks, black inline skates with orange wheels.
+# 36 x 42 frame, facing right. Frames: 0 = stride A, 1 = stride B, 2 = jump.
+# Jeff (from images/Jeff.png and his portrait): backwards camo cap with the brim
+# sticking out behind, short brown hair, full brown beard, black t-shirt, gold chain,
+# baggy blue jeans, inline skates.
 BLADE_PAL = {
-    'k': '#1a1010', 'h': '#4a2c1a', 'H': '#6a4026',
-    's': '#e8a878', 'S': '#c4845a', 'e': '#201008',
-    'r': '#d8202a', 'R': '#9a1018', 'w': '#f4f4f4',
-    'b': '#2454d8', 'B': '#16389a', 'W': '#ffffff',
-    'n': '#23232b', 'N': '#3c3c48', 'o': '#ff9a2a',
+    'k': '#14100e',
+    'c': '#4f5a34', 'C': '#6b7444', 'd': '#333a22', 'v': '#5a4630',   # camo cap
+    'h': '#4a3020', 'H': '#65442c',                                     # hair
+    's': '#e0a070', 'S': '#b87850', 'e': '#201008', 'q': '#f4f4f4',     # skin, eye
+    'f': '#4a3424', 'F': '#5e4430',                                     # beard
+    't': '#26262c', 'T': '#3a3a44',                                     # black t-shirt
+    'g': '#e8c040',                                                    # gold chain
+    'a': '#e0a070',
+    'j': '#3a5a9a', 'J': '#2a4276', 'L': '#5278bc',                     # baggy jeans
+    'n': '#23232b', 'N': '#3c3c48', 'o': '#ff9a2a', 'w': '#f4f4f4',     # skates
 }
-BLADE_HEAD = [
+# Head, torso and arms shared by all frames (arms drawn in, swinging).
+BLADE_TOP_A = [
     "....................................",
     "....................................",
     "....................................",
-    ".............kkkkkkk................",
-    "...........kkhHHhhHhk...............",
-    "..........khhhHHHhhhhk..............",
-    "..........khhhhhhhhhhk..............",
-    "..........khhssssssssk..............",
-    "..........khsssesssesk..............",
-    "..........khssssssssssk.............",
-    "...........ksssSSssssk..............",
-    "............ksssssssk...............",
-    "........kkkkkksssskkkkk.............",
-    ".......ksssssssssssssssk............",
-    "......kSsssssssssssssssSk...........",
-    "......kSssSssssssssSsssSk...........",
-    "......kSsssSssssssSssssSk...........",
-    "......kSssssSSssSSsssssSk...........",
-    ".......kSsssssSSssssssSk............",
-    ".......kSsssssssssssssSk............",
-    "........kSsssssssssssSk.............",
-    ".........kbbbbbbbbbbbbk.............",
-    ".........kbWbbbbbbbbWbk.............",
-    ".........kbWbbbbbbbbWbk.............",
-    ".........kbbbbbbbbbbbbk.............",
-    ".........kBbbbbbbbbbbBk.............",
-    "..........kbbbbbbbbbbk..............",
+    "....................................",
+    ".........kkkkkkk....................",
+    ".......kkcCccvccdk..................",
+    ".kkkkkkccdccCccdcdk.................",
+    ".kdddddccvccdccCccdk................",
+    "..kkkkkccdcCccvccddk................",
+    ".......khhddddddddk.................",
+    ".......khhssssssssk.................",
+    ".......kHhsssqssqssk................",
+    ".......kHhsssssssssk................",
+    ".......kfHsssSssssssk...............",
+    ".......kfffsssssssssk...............",
+    ".......kffffFFFFFFffk...............",
+    "........kffffFFFFffk................",
+    ".........kkfffffkkk.................",
+    ".........kttgttttgttk...............",
+    "..kk....kttttgggggtttk....kk........",
+    ".kttk..kttttttttgtttttk..kttk.......",
+    ".ktttk.kTttttttttttttTk.ktttk.......",
+    ".kSttk.kTttttttttttttTk.kttk........",
+    "..ksskkTTttttttttttTTTkkttk.........",
+    "..kssskkTTttttttttTTTkkssk..........",
+    "...kSsk.kkkkkkkkkkkkk.kSsk..........",
+    "....kkk.kjjjjjjjjjjjk..kkk..........",
+    ".......kjjjjjjjjjjjjjk..............",
+    ".......kLjjjjjjjjjjJjk..............",
 ]
-BLADE_A = [
-    "..........kbbbbkkbbbbk..............",
-    ".........kbbbbk..kbbbbk.............",
-    "........kbbbbk....kbbbbk............",
-    ".......kbbbbk......kbbbk............",
-    "......kbbbbk........kbbbk...........",
-    ".....kssssk..........kssk...........",
-    ".....ksssk............kssk..........",
-    "....kwwwwk............kwwwk.........",
-    "....kwwwwk............kwwwwk........",
-    "...kssssssk...........ksssssk.......",
-    "...ksssssssk..........kssssssk......",
-    "..kkkkkkkkkk.........kkkkkkkkk......",
-    "..knnnnnnnnk.........knnnnnnnk......",
-    "..kNoNNoNNnk.........kNoNNoNnk......",
-    "..kkkkkkkkkk.........kkkkkkkkk......",
+BLADE_TOP_B = [
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
+    ".........kkkkkkk....................",
+    ".......kkcCccvccdk..................",
+    ".kkkkkkccdccCccdcdk.................",
+    ".kdddddccvccdccCccdk................",
+    "..kkkkkccdcCccvccddk................",
+    ".......khhddddddddk.................",
+    ".......khhssssssssk.................",
+    ".......kHhsssqssqssk................",
+    ".......kHhsssssssssk................",
+    ".......kfHsssSssssssk...............",
+    ".......kfffsssssssssk...............",
+    ".......kffffFFFFFFffk...............",
+    "........kffffFFFFffk................",
+    ".........kkfffffkkk.................",
+    ".........kttgttttgttk...............",
+    "........kttttgggggtttk..........kk..",
+    ".......kttttttttgtttttk........kttk.",
+    ".......kTttttttttttttTk.......ktttk.",
+    "..kkk..kTttttttttttttTk......kttk...",
+    ".ktttk.kTTttttttttttTTkkkkkkkkssk...",
+    "..ktttkkTTttttttttTTTkkssssssssk....",
+    "...kkkk.kkkkkkkkkkkkk..kkkkkkkk.....",
+    "........kjjjjjjjjjjjk...............",
+    ".......kjjjjjjjjjjjjjk..............",
+    ".......kLjjjjjjjjjjJjk..............",
 ]
-BLADE_B = [
-    "..........kbbbbbbbbbbk..............",
-    "...........kbbbbbbbbk...............",
-    "...........kbbbkkbbbk...............",
-    "..........kbbbk..kbbbk..............",
-    "..........kbbk....kbbbk.............",
-    ".........ksssk.....kssk.............",
-    ".........kssk.......kssk............",
-    ".........kwwwk......kwwwk...........",
-    "........kwwwwk......kwwwwk..........",
-    "........kssssk.....ksssssk..........",
-    "........ksssssk....kssssssk.........",
-    "........kkkkkkk...kkkkkkkkk.........",
-    "........knnnnnk...knnnnnnnk.........",
-    "........kNoNoNk...kNoNNoNnk.........",
-    "........kkkkkkk...kkkkkkkkk.........",
+BLADE_TOP_J = [
+    "....................................",
+    "....................................",
+    "....................................",
+    "....................................",
+    ".........kkkkkkk....................",
+    ".......kkcCccvccdk..................",
+    ".kkkkkkccdccCccdcdk.................",
+    ".kdddddccvccdccCccdk................",
+    "..kkkkkccdcCccvccddk................",
+    ".......khhddddddddk.................",
+    ".......khhssssssssk.................",
+    ".......kHhsssqssqssk................",
+    ".......kHhsssssssssk................",
+    ".......kfHsssSssssssk...............",
+    ".......kfffsssssssssk...............",
+    ".......kffffFFFFFFffk...............",
+    "........kffffFFFFffk................",
+    ".........kkfffffkkk.................",
+    "kk.......kttgttttgttk........kk.....",
+    "kttk....kttttgggggtttk......kttk....",
+    ".kttk..kttttttttgtttttk....kttk.....",
+    ".ktttk.kTttttttttttttTk...kttk......",
+    "..ktttkkTttttttttttttTk..kttk.......",
+    "...kSstkTTttttttttttTTkkkkk.........",
+    "....kkk.kTTttttttttTTTk.............",
+    "........kkkkkkkkkkkkkkk.............",
+    "........kjjjjjjjjjjjk...............",
+    ".......kjjjjjjjjjjjjjk..............",
+    ".......kLjjjjjjjjjjJjk..............",
 ]
-BLADE_JUMP = [
-    "..........kbbbbbbbbbbk..............",
-    ".........kbbbbbbbbbbbbk.............",
-    "........kbbbbkkkkbbbbbbk............",
-    ".......kbbbbk....kbbbbbk............",
-    ".......kbbbk......kbbbbk............",
-    "......kwwwwk.......kwwwk............",
-    "......kwwwwk.......kwwwwk...........",
-    ".....kssssssk.....ksssssk...........",
-    ".....kssssssk.....kssssssk..........",
-    ".....kkkkkkkk.....kkkkkkkk..........",
-    ".....knnnnnnk.....knnnnnnk..........",
-    ".....kNoNNoNk.....kNoNNonk..........",
-    ".....kkkkkkkk.....kkkkkkkk..........",
+# Baggy jeans legs and skates per frame.
+BLADE_A = [   # stride A: back leg pushing, front leg reaching
+    ".......kjjjjjjjjjjjjjk..............",
+    "......kjjjjjjkkjjjjjjjk.............",
+    ".....kjjjjjk..kjjjjjjjk.............",
+    "....kjjjjjk....kjjjjjjk.............",
+    "...kjjjjjk......kjjjjjk.............",
+    "...kjjjjk........kjjjjk.............",
+    "..kjjjjjk........kjjjjjk............",
+    "..kJjjjJk........kJjjjJk............",
+    "..kkkkkkk........kkkkkkk............",
+    "..knnnnnnk.......knnnnnnk...........",
+    "..kNoNNoNk.......kNoNNoNk...........",
+    "..kkkkkkkk.......kkkkkkkk...........",
+    "....................................",
 ]
-
-
-def stamp(im, rows, x0, y0):
-    for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            if ch != '.':
-                im.putpixel((x0 + x, y0 + y), rgb(BLADE_PAL[ch]))
+BLADE_B = [   # stride B: legs passing under him
+    ".......kjjjjjjjjjjjjjk..............",
+    ".......kjjjjjjjjjjjjjk..............",
+    "........kjjjjjkkjjjjjk..............",
+    "........kjjjjk..kjjjjk..............",
+    "........kjjjk...kjjjjk..............",
+    ".......kjjjjk....kjjjjk.............",
+    ".......kjjjjk....kjjjjjk............",
+    ".......kJjjJk....kJjjjJk............",
+    ".......kkkkkk....kkkkkkk............",
+    ".......knnnnk....knnnnnnk...........",
+    ".......kNoNoNk...kNoNNoNk...........",
+    ".......kkkkkkk...kkkkkkkk...........",
+    "....................................",
+]
+BLADE_JUMP = [  # airborne: knees tucked up
+    ".......kjjjjjjjjjjjjjk..............",
+    "......kjjjjjjjjjjjjjjjk.............",
+    ".....kjjjjjjkkkkjjjjjjjk............",
+    "....kjjjjjjk....kjjjjjjk............",
+    "....kjjjjjk......kjjjjjk............",
+    "....kJjjjJk......kJjjjJk............",
+    "....kkkkkkk......kkkkkkk............",
+    "....knnnnnk......knnnnnk............",
+    "....kNoNoNk......kNoNoNk............",
+    "....kkkkkkk......kkkkkkk............",
+    "....................................",
+    "....................................",
+    "....................................",
+]
 
 
 def make_blade():
-    frames = [from_ascii(BLADE_HEAD + f, BLADE_PAL) for f in (BLADE_A, BLADE_B, BLADE_JUMP)]
-    # back arm (left, swung behind) and front arm with a red glove
-    back_arm = ["kSSk..", "ksssk.", ".ksssk", "..kssk", "..kSsk", "...kkk"]
-    front = {
-        0: ([".....kkk", "....krrr" + "k", "...krrwrrk", "...krrrrrk", "....krrrk.", ".....kkk.."], 22, 15),
-        1: (["....kkk.", "...krrrk", "..krrwrrk", "..krrrrrk", "...krrrk.", "....kkk.."], 23, 14),
-        2: (["......kkk", "....kkrrrk", "...krrwrrk", "...krrrrrk", "....krrrk.", ".....kkk.."], 23, 11),
-    }
-    for i, f in enumerate(frames):
-        if i == 2:
-            stamp(f, ["..kkk.", ".kSssk", ".ksssk", "ksssk.", "kSsk..", ".kkk.."], 4, 12)
-        else:
-            stamp(f, back_arm, 4, 14)
-        rows, x, y = front[i]
-        stamp(f, rows, x, y)
-        if i != 2:   # front shoulder/upper arm joining the glove to the chest
-            stamp(f, ["ksssk", ".ksssk"], 21, y + 3)
-    w, h = frames[0].size
+    frames = [from_ascii(top + legs, BLADE_PAL) for top, legs in
+              ((BLADE_TOP_A, BLADE_A), (BLADE_TOP_B, BLADE_B), (BLADE_TOP_J, BLADE_JUMP))]
+    w, h = 36, 42
     sheet = Image.new('RGBA', (w * 3, h), (0, 0, 0, 0))
     for i, f in enumerate(frames):
-        sheet.paste(f, (i * w, 0))
+        sheet.paste(f.crop((0, 0, w, h)), (i * w, 0))
     path = os.path.normpath(os.path.join(OUT, 'jeff_blade.png'))
     sheet.save(path)
     print('wrote', path, sheet.size, 'frame', (w, h))
