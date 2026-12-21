@@ -12,7 +12,8 @@ metallic specular highlights, expressive 2-eye faces) in assets/sprites/:
   eric_bike.png          128x50   2 frames (64x50) Eric pedaling green mountain bike
   eric_pack.png          256x44   3 kids + 2 doodles (2 run frames each)
   eric_boy.png           36x30    2 frames (18x30) Small 5-year-old boy sprinting
-  kevin_truck.png        272x60   2 frames (136x60) Blue pickup + Kevin + 2 blonde girls
+  kevin_truck.png        272x60   2 frames (136x60) Blue pickup + Kevin + soccer balls
+  kevin_girls.png        272x60   2 frames (136x60) Kevin's 2 blonde girls (drawn over the bed, can bounce)
   soccer_ball.png        20x10    2 frames (10x10) Rotating black-and-white soccer ball
 
 Run from repo root:  python3 tools/make_cutscene_assets.py
@@ -504,16 +505,16 @@ def make_daughter():
     frames = []
     for f in range(2):
         p = Canvas16(W, H)
-        # Soft flowing light-brown ponytail to the left/back
+        # Soft flowing brown ponytail to the left/back (richer, slightly darker brown)
         py = 1 if f else 0
-        p.ell([6, 13 + py, 14, 19 + py], '#966436')
-        p.ell([4, 16 + py, 11, 22 + py], '#b47e48')
-        p.ell([5, 15 + py, 10, 19 + py], '#d29e62')
+        p.ell([6, 13 + py, 14, 19 + py], '#6e4222')
+        p.ell([4, 16 + py, 11, 22 + py], '#8a5630')
+        p.ell([5, 15 + py, 10, 19 + py], '#a8703e')
         p.rect(12, 13, 14, 15, '#ff6898')       # pink hair tie!
         # head hair crown
-        p.ell([13, 9, 25, 19], '#966436')
-        p.ell([14, 9, 24, 15], '#c28c52')
-        p.line([(16, 10), (22, 10)], '#e2b478')
+        p.ell([13, 9, 25, 19], '#6e4222')
+        p.ell([14, 9, 24, 15], '#96603a')
+        p.line([(16, 10), (22, 10)], '#c08a52')
         # clean 2-eye smiling face (NO nose pixel between eyes!)
         draw_face_16(p, 14, 13, 10, 9, skin=('#fce0c2', '#f2c49c', '#d29a72'),
                      eye='#1c2c44', smile=True, cheek='#f28c98', facing='front')
@@ -972,9 +973,6 @@ def make_kevin_truck():
     for f in range(2):
         p = Canvas16(W, H)
         B_HI, B_LT, B_MID, B_DK, B_SH = '#6694e0', '#426ec0', '#2a4e98', '#1c346c', '#122248'
-        # 25yo & 7yo blonde girls in the bed with flowing hair
-        draw_blonde_16(p, 26, 7 + f, False, f)
-        draw_blonde_16(p, 44, 13, True, 1 - f)
         # bed
         p.hgrad(5, 27, 58, 49, [B_LT, B_MID, B_DK, B_SH], dither=True)
         p.rect(5, 27, 58, 28, B_HI)
@@ -1022,6 +1020,20 @@ def make_kevin_truck():
     save_sheet(frames, 'kevin_truck.png')
 
 
+def make_kevin_girls():
+    # Same 136x60 frames and positions as kevin_truck, so the girls line up with the bed.
+    W, H = 136, 60
+    frames = []
+    for f in range(2):
+        p = Canvas16(W, H)
+        # 25yo & 7yo blonde girls in the bed with flowing hair
+        draw_blonde_16(p, 26, 7 + f, False, f)
+        draw_blonde_16(p, 44, 13, True, 1 - f)
+        p.outline('#12121e')
+        frames.append(p.im)
+    save_sheet(frames, 'kevin_girls.png')
+
+
 def make_soccer_ball():
     """10x10 16-bit soccer ball, 2 rotation frames."""
     frames = []
@@ -1049,4 +1061,5 @@ if __name__ == '__main__':
     make_pack()
     make_little_boy()
     make_kevin_truck()
+    make_kevin_girls()
     make_soccer_ball()

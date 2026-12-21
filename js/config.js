@@ -116,6 +116,7 @@ window.XG_CONFIG = {
       finalDelayFrames: 60,   // the arrival shot ignores presses for this long (anti-mash)
       caption1: ["TRUCK'S SMASHED...", "TIME TO BLADE TO MOM'S!"],
       caption2: 'NOTHING STOPS JOE COOL...',
+      captionMid: 'ROLLING DEEP THROUGH THE SNOW!',
       caption3: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!'],
       prompt: 'PRESS ENTER TO CONTINUE',
       touchPrompt: 'TAP TO CONTINUE',
@@ -123,16 +124,19 @@ window.XG_CONFIG = {
     },
     jeremy: {
       caption1: ['PLOW TRUCK OVERHEATED...', 'THE WALL PULLS IT HIMSELF!'],
+      captionMid: ['SNOW PLOW + 3 GIRLS...', 'NO PROBLEM FOR THE WALL!'],
       caption2: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!']
     },
     eric: {
       boyDelayFrames: 120,    // 2.0s pause after stopping at Judy's before the 5yo boy runs in
       caption1: 'KING ERIC LEADS THE PACK!',
+      captionMid: ['3 KIDS AND 2 DOODLES...', 'TRYING TO KEEP UP!'],
       caption2: ['MOM, NEED YOU TO BABYSIT!', 'WATCH THE KIDS & DOGS!'],
       captionBoy: ['OH... MAKE THAT 4 KIDS!', "YOU'RE BABYSITTING, MOM!"]
     },
     kevin: {
       caption1: ["WE'RE LATE AGAIN!!", 'WATCH THE SOCCER BALLS!'],
+      captionMid: ['HIT ANOTHER POTHOLE!!', 'THERE GO MORE BALLS!'],
       caption2: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!']
     },
     freePlayButton: 'TRAVEL CUTSCENE'

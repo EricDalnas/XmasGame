@@ -21,6 +21,7 @@
     pack: 'assets/sprites/eric_pack.png',
     boy: 'assets/sprites/eric_boy.png',
     kevinTruck: 'assets/sprites/kevin_truck.png',
+    kevinGirls: 'assets/sprites/kevin_girls.png',
     ball: 'assets/sprites/soccer_ball.png'
   };
   const img = {};
@@ -394,7 +395,7 @@
       const p = s.scroll / this.houseStop;
       let txt = '';
       if (p > 0.14 && p < 0.38) txt = cfg('jeff', 'caption2', 'NOTHING STOPS JOE COOL...');
-      else if (p > 0.52 && p < 0.78) txt = 'ROLLING DEEP THROUGH THE SNOW!';
+      else if (p > 0.52 && p < 0.78) txt = cfg('jeff', 'captionMid', 'ROLLING DEEP THROUGH THE SNOW!');
       caption(c, txt, '#4dd0ff');
     },
 
@@ -468,7 +469,7 @@
     caption: ['PLOW TRUCK OVERHEATED...', 'THE WALL PULLS IT HIMSELF!'],
     rideCaption(s) {
       const p = s.scroll / 2720;
-      if (p > 0.55 && p < 0.85) return ['SNOW PLOW + 3 GIRLS...', 'NO PROBLEM FOR THE WALL!'];
+      if (p > 0.55 && p < 0.85) return cfg('jeremy', 'captionMid', ['SNOW PLOW + 3 GIRLS...', 'NO PROBLEM FOR THE WALL!']);
       return cfg('jeremy', 'caption1', ['PLOW TRUCK OVERHEATED...', 'THE WALL PULLS IT HIMSELF!']);
     },
     drawCast(c, s, stopped) {
@@ -507,7 +508,7 @@
     captionCol: '#4dd0ff',
     rideCaption(s) {
       const p = s.scroll / 3746;
-      if (p > 0.50 && p < 0.82) return ['3 KIDS AND 2 DOODLES...', 'TRYING TO KEEP UP!'];
+      if (p > 0.50 && p < 0.82) return cfg('eric', 'captionMid', ['3 KIDS AND 2 DOODLES...', 'TRYING TO KEEP UP!']);
       return cfg('eric', 'caption1', 'KING ERIC LEADS THE PACK!');
     },
     arriveCaption(s) {
@@ -561,6 +562,14 @@
     }
   });
 
+  // Kevin's girls: one parabolic bounce, GIRLS_PEAK px up at the top.
+  const GIRLS_FLIGHT = 64, GIRLS_PEAK = 34;
+  function girlsLift(s) {
+    if (!s.girlsAir) return 0;
+    const u = s.girlsT / GIRLS_FLIGHT;
+    return Math.round(4 * GIRLS_PEAK * u * (1 - u));
+  }
+
   // ================================================================ 4. KEVIN (~25.5s, bouncing soccer balls!)
   const KEVIN = makeTrip('kevin', {
     houseStop: 4430,
@@ -568,7 +577,7 @@
     caption: ["WE'RE LATE AGAIN!!", 'WATCH THE SOCCER BALLS!'],
     rideCaption(s) {
       const p = s.scroll / 4430;
-      if (p > 0.48 && p < 0.78) return ['HIT ANOTHER POTHOLE!!', 'THERE GO MORE BALLS!'];
+      if (p > 0.48 && p < 0.78) return cfg('kevin', 'captionMid', ['HIT ANOTHER POTHOLE!!', 'THERE GO MORE BALLS!']);
       return cfg('kevin', 'caption1', ["WE'RE LATE AGAIN!!", 'WATCH THE SOCCER BALLS!']);
     },
     update(s) {
@@ -579,6 +588,13 @@
         if (s.t >= s.nextBump) {
           s.nextBump = s.t + 85;
           s.bounceT = 16;
+          s.bumpCount = (s.bumpCount || 0) + 1;
+          // One big pothole around mid-ride launches both girls up out of the bed!
+          if (!s.girlsLaunched && s.scroll / 4430 >= 0.5) {
+            s.girlsLaunched = true;
+            s.girlsT = 0;
+            s.girlsAir = true;
+          }
           XG.audio.sfx('bump');
           for (let i = 0; i < 2; i++) {
             s.balls.push({
@@ -591,6 +607,10 @@
         }
       }
       if (s.bounceT > 0) s.bounceT--;
+      if (s.girlsAir) {
+        s.girlsT++;
+        if (s.girlsT >= GIRLS_FLIGHT) { s.girlsAir = false; s.girlsT = 0; s.girlsLandT = 10; XG.audio.sfx('land'); }
+      } else if (s.girlsLandT > 0) s.girlsLandT--;
       s.balls.forEach((b) => {
         b.x += b.vx - (s.phase === 'ride' ? 0.65 : 0);
         b.y += b.vy; b.vy += 0.20;
@@ -610,7 +630,13 @@
       }
       const bounce = s.bounceT > 0 ? -Math.round(Math.abs(Math.sin(s.bounceT * 0.42)) * 5) : 0;
       const tx = 92, ty = GROUND + 2 - 58 + bounce;
-      frame(c, img.kevinTruck, Math.floor(t / 7) % 2, 136, 60, tx, ty);
+      const kf = Math.floor(t / 7) % 2;
+      // Girls sit in the bed; draw them first so the bed rail covers their lower bodies.
+      // During the big pothole bounce they fly in a parabola above the cab, drawn on top.
+      const lift = girlsLift(s);
+      if (lift <= 0) frame(c, img.kevinGirls, kf, 136, 60, tx, ty);
+      frame(c, img.kevinTruck, kf, 136, 60, tx, ty);
+      if (lift > 0) frame(c, img.kevinGirls, kf, 136, 60, tx, ty - lift);
       // headlight beam
       c.fillStyle = 'rgba(255,244,176,0.18)';
       c.beginPath(); c.moveTo(tx + 126, ty + 28); c.lineTo(W, ty + 20); c.lineTo(W, ty + 52); c.closePath(); c.fill();
