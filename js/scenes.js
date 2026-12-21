@@ -193,6 +193,8 @@
       ];
     }
 
+    difficultyBox() { return { x: 72, y: 183, w: 112, h: 12 }; }
+
     chooseTitle(i) {
       this.titleSel = i;
       if (i === 1) { this.openTestMenu('title'); return; }
@@ -203,19 +205,36 @@
     update_title() {
       if (XG.input.consume('secret', 0)) { this.openTestMenu('title'); return; }
       const I = XG.input;
-      if (I.consume('up', 0) || I.consume('down', 0) || I.consume('left', 0) || I.consume('right', 0)) {
-        this.titleSel = 1 - this.titleSel;
+      // titleSel: 0 = PLAY CIRCUIT, 1 = FREE PLAY, 2 = DIFFICULTY row.
+      if (I.consume('up', 0)) { this.titleSel = (this.titleSel + 2) % 3; XG.audio.sfx('blip'); }
+      if (I.consume('down', 0)) { this.titleSel = (this.titleSel + 1) % 3; XG.audio.sfx('blip'); }
+      if (I.consume('left', 0)) {
+        if (this.titleSel === 2) XG.cycleDifficulty(-1); else this.titleSel = this.titleSel === 0 ? 1 : 0;
+        XG.audio.sfx('blip');
+      }
+      if (I.consume('right', 0)) {
+        if (this.titleSel === 2) XG.cycleDifficulty(1); else this.titleSel = this.titleSel === 0 ? 1 : 0;
         XG.audio.sfx('blip');
       }
       const tap = I.takeTap();
       if (tap) {
         if (tap.y < 50 && this.checkSecretTap(tap)) return;
+        const d = this.difficultyBox();
+        if (tap.y >= d.y - 3 && tap.y < d.y + d.h + 3 && tap.x >= d.x - 4 && tap.x < d.x + d.w + 4) {
+          this.titleSel = 2;
+          XG.cycleDifficulty(tap.x < d.x + 16 ? -1 : 1);   // left arrow goes back, anywhere else goes forward
+          XG.audio.sfx('blip');
+          return;
+        }
         const hit = this.titleButtons().findIndex((b) => tap.x >= b.x - 4 && tap.x < b.x + b.w + 4 && tap.y >= b.y - 2 && tap.y < b.y + b.h + 2);
         if (hit >= 0) this.chooseTitle(hit);
         // a tap that misses both buttons does nothing, so a near-miss on FREE PLAY can't start the circuit
         return;
       }
-      if (I.consume('confirm', 0)) this.chooseTitle(this.titleSel);
+      if (I.consume('confirm', 0)) {
+        if (this.titleSel === 2) { XG.cycleDifficulty(1); XG.audio.sfx('blip'); }
+        else this.chooseTitle(this.titleSel);
+      }
     }
 
     sky(c) {
@@ -245,7 +264,16 @@
         framedFace(c, ch.id, 'mini', x0 + i * (w + gap), y, sc);
         santaHat(c, x0 + i * (w + gap) - 2, y - 11, w + 4);
       });
-      XG.text(c, XG.cfg('title.tagline', 'NO CONTINUES!'), 128, 186, '#ff5050', { align: 'center', outline: '#000' });
+      // Difficulty selector: < EASY / NORMAL / HARD >
+      const d = this.difficultyBox(), dOn = this.titleSel === 2;
+      const dId = XG.getDifficulty();
+      const dCol = dId === 'easy' ? '#4dff6a' : dId === 'hard' ? '#ff5050' : '#ffd23f';
+      XG.rect(c, d.x, d.y, d.w, d.h, dOn ? '#ffd23f' : '#3a3a6a');
+      XG.rect(c, d.x + 1, d.y + 1, d.w - 2, d.h - 2, '#10102a');
+      XG.text(c, '<', d.x + 6, d.y + 4, dOn ? '#ffd23f' : '#8a8aa0');
+      XG.text(c, '>', d.x + d.w - 11, d.y + 4, dOn ? '#ffd23f' : '#8a8aa0');
+      XG.text(c, 'LEVEL: ' + XG.diffLabel(), d.x + d.w / 2, d.y + 4, dCol, { align: 'center', outline: '#000' });
+      XG.text(c, XG.cfg('title.tagline', 'NO CONTINUES!'), 252, 6, '#ff5050', { align: 'right', outline: '#000' });
       if (!XG.isTouch) XG.text(c, 'M: MUTE', 4, 6, '#8a8aa0');
 
       this.titleButtons().forEach((b, i) => {
@@ -315,6 +343,8 @@
         for (let k = 0; k < 5; k++) XG.rect(c, 136 + k * 10, y, 8, 6, k < v ? '#ff5030' : '#333');
       });
       XG.text(c, XG.isTouch ? 'TAP A FIGHTER. TAP AGAIN TO PICK.' : 'ARROWS: MOVE   ENTER: PICK', 128, 210, '#fff', { align: 'center', shadow: '#000' });
+      // Subtle difficulty badge in the corner of the fighter info panel.
+      XG.text(c, XG.diffLabel(), 244, py + 4, XG.getDifficulty() === 'hard' ? '#ff7070' : XG.getDifficulty() === 'easy' ? '#4dff6a' : '#ffd23f', { align: 'right', outline: '#000' });
     }
 
     // ------------------------------------------------- free play matchup picker

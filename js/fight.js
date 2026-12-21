@@ -444,14 +444,14 @@
 
       const px = 128 + Math.round(P.offX), py = 170;
       if (P.blocking && P.state === 'idle') {
-        const dmg = m.kind === 'body' ? 0 : m.dmg * opp.power * (m.kind === 'hay' ? 0.5 : 0.25) * bal('damage.opponentDamageScale', 0.8);
+        const dmg = m.kind === 'body' ? 0 : m.dmg * opp.power * (m.kind === 'hay' ? 0.5 : 0.25) * (bal('damage.opponentDamageScale', 0.8) * XG.diff('oppDamageScale'));
         this.pDmgTaken += Math.min(dmg, Math.max(0, P.hp));
         P.hp -= dmg; P.hearts = Math.max(0, P.hearts - bal(m.kind === 'body' ? 'stamina.blockBodyCost' : 'stamina.blockHeadCost', m.kind === 'body' ? 1 : 2));
         XG.audio.sfx('block'); this.shake = 4; this.spark('guard', px, 168);
         if (P.hp <= 0) this.playerDown();
         return 'blocked';
       }
-      const hitDmg = m.dmg * opp.power * bal('damage.opponentDamageScale', 0.8);
+      const hitDmg = m.dmg * opp.power * (bal('damage.opponentDamageScale', 0.8) * XG.diff('oppDamageScale'));
       this.pDmgTaken += Math.min(hitDmg, Math.max(0, P.hp));
       P.takeHit(hitDmg, this);
       this.oPts++; this.hitstop = 5; this.shake = 10; this.crowdFlash(2);
