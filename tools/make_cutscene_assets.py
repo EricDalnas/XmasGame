@@ -1,58 +1,124 @@
 #!/usr/bin/env python3
-"""Pixel-art assets for the Punch-Out-style travel cutscenes (see js/travel_cutscene.js).
+"""16-bit SNES/Genesis-style pixel-art assets for the Xmas Knockout travel cutscenes.
 
-  assets/sprites/judy_house.png     Judy's house (41) on Christmas Eve, night
-  assets/sprites/jeff_daughter.png  Jeff's daughter, 2 frames: 0 = waving (arm up), 1 = waving (arm out)
-  assets/sprites/jeff_truck.png     Jeff's pickup with the smashed front, side view, facing right
-  assets/sprites/jeff_blade.png     Jeff on rollerblades, 3 frames: stride A, stride B, jump
+Generates crisp 16-bit sprites (multi-tone hue-shifted ramps, colored dark outlines,
+metallic specular highlights, expressive 2-eye faces) in assets/sprites/:
+  judy_house.png         244x172  Judy's house (#41) on Christmas Eve
+  jeff_truck.png         126x56   Dark gray smashed pickup truck
+  jeff_daughter.png      72x36    2 frames (36x36) Jeff's daughter waving in truck bed
+  jeff_blade.png         132x48   3 frames (44x48) Jeff on inline skates (stride A, B, jump)
+  jeremy_pull.png        144x52   3 frames (48x52) Jeremy straining on tow rope
+  jeremy_plow_truck.png  284x60   2 frames (142x60) Red snow-plow truck + 3 girls in bed
+  eric_bike.png          128x50   2 frames (64x50) Eric pedaling green mountain bike
+  eric_pack.png          256x44   3 kids + 2 doodles (2 run frames each)
+  eric_boy.png           36x30    2 frames (18x30) Small 5-year-old boy sprinting
+  kevin_truck.png        272x60   2 frames (136x60) Blue pickup + Kevin + 2 blonde girls
+  soccer_ball.png        20x10    2 frames (10x10) Rotating black-and-white soccer ball
 
-Run from the repo root:  python3 tools/make_cutscene_assets.py
-Sprites drawn from ASCII art use one character per pixel; the palette is listed next to each drawing.
+Run from repo root:  python3 tools/make_cutscene_assets.py
 """
+import math
 import os
 from PIL import Image, ImageDraw
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'sprites')
 
 
-def rgb(h):
+def rgba(h, a=255):
     h = h.lstrip('#')
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
 
 
-def from_ascii(rows, pal):
-    w = max(len(r) for r in rows)
-    im = Image.new('RGBA', (w, len(rows)), (0, 0, 0, 0))
-    px = im.load()
-    for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            if ch != '.' and ch in pal:
-                px[x, y] = rgb(pal[ch])
-    return im
+def blend(c1, c2, t):
+    return tuple(int(c1[i] + (c2[i] - c1[i]) * t) for i in range(4))
 
 
-class Pen:
-    """Tiny drawing helper on top of PIL, with colours given as hex strings."""
+class Canvas16:
+    """16-bit pixel-art drawing canvas with shaded fills, dithering, and colored outlines."""
 
     def __init__(self, w, h):
+        self.w, self.h = w, h
         self.im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
         self.d = ImageDraw.Draw(self.im)
 
-    def rect(self, x0, y0, x1, y1, col):
-        self.d.rectangle([x0, y0, x1, y1], fill=rgb(col))
+    def px(self, x, y, col):
+        x, y = int(round(x)), int(round(y))
+        if 0 <= x < self.w and 0 <= y < self.h:
+            self.im.putpixel((x, y), rgba(col) if isinstance(col, str) else col)
 
-    def poly(self, pts, col):
-        self.d.polygon(pts, fill=rgb(col))
+    def get(self, x, y):
+        if 0 <= x < self.w and 0 <= y < self.h:
+            return self.im.getpixel((x, y))
+        return (0, 0, 0, 0)
+
+    def rect(self, x0, y0, x1, y1, col):
+        self.d.rectangle([x0, y0, x1, y1], fill=rgba(col) if isinstance(col, str) else col)
+
+    def hgrad(self, x0, y0, x1, y1, cols, dither=True):
+        """Vertical multi-stop 16-bit ramp across y0..y1 with optional 2x2 Bayer dithering."""
+        h = max(1, y1 - y0)
+        n = len(cols) - 1
+        cs = [rgba(c) if isinstance(c, str) else c for c in cols]
+        for y in range(int(y0), int(y1) + 1):
+            t = (y - y0) / h * n
+            i = min(n - 1, int(t))
+            f = t - i
+            for x in range(int(x0), int(x1) + 1):
+                if dither:
+                    thr = ((x & 1) * 2 + ((y & 1) ^ (x & 1))) / 4.0 + 0.125
+                    c = cs[i + 1] if f > thr else cs[i]
+                else:
+                    c = cs[i + 1] if f > 0.5 else cs[i]
+                self.px(x, y, c)
+
+    def poly(self, pts, col, outline=None):
+        self.d.polygon(pts, fill=rgba(col) if isinstance(col, str) else col,
+                       outline=rgba(outline) if isinstance(outline, str) else outline)
 
     def line(self, pts, col, w=1):
-        self.d.line(pts, fill=rgb(col), width=w)
+        self.d.line(pts, fill=rgba(col) if isinstance(col, str) else col, width=w)
 
     def ell(self, box, col, outline=None):
-        self.d.ellipse(box, fill=rgb(col) if col else None, outline=rgb(outline) if outline else None)
+        self.d.ellipse(box, fill=rgba(col) if isinstance(col, str) else col,
+                       outline=rgba(outline) if isinstance(outline, str) else outline)
 
-    def px(self, x, y, col):
-        if 0 <= x < self.im.width and 0 <= y < self.im.height:
-            self.im.putpixel((x, y), rgb(col))
+    def outline(self, col='#161224', diag=False):
+        """Add a crisp 1px colored outline around all opaque pixels."""
+        oc = rgba(col) if isinstance(col, str) else col
+        src = self.im.load()
+        to_set = []
+        nbrs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+        if diag:
+            nbrs += [(-1, -1), (1, -1), (-1, 1), (1, 1)]
+        for y in range(self.h):
+            for x in range(self.w):
+                if src[x, y][3] == 0:
+                    for dx, dy in nbrs:
+                        nx, ny = x + dx, y + dy
+                        if 0 <= nx < self.w and 0 <= ny < self.h and src[nx, ny][3] > 200:
+                            to_set.append((x, y))
+                            break
+        for x, y in to_set:
+            src[x, y] = oc
+
+    def shaded_wheel(self, cx, cy, r=8):
+        """16-bit tire with rubber highlight, deep rim, lug nuts, and hubcap."""
+        self.ell([cx - r, cy - r, cx + r, cy + r], '#101218')
+        self.ell([cx - r + 1, cy - r + 1, cx + r - 1, cy + r - 1], '#242832')
+        # top tire highlight arc
+        for dx in range(-r + 3, r - 2):
+            self.px(cx + dx, cy - r + 2, '#3a404e')
+        # rim
+        rr = max(3, r - 3)
+        self.ell([cx - rr, cy - rr, cx + rr, cy + rr], '#68707e')
+        self.ell([cx - rr + 1, cy - rr + 1, cx + rr - 1, cy + rr - 1], '#b8c0ce')
+        self.ell([cx - rr + 1, cy - rr + 1, cx, cy], '#eef4ff')
+        self.ell([cx - 2, cy - 2, cx + 2, cy + 2], '#4a505c')
+        self.px(cx, cy, '#d0d8e4')
+        # spokes / lug dots
+        for a in range(4):
+            ang = a * math.pi / 2 + 0.4
+            self.px(cx + math.cos(ang) * (rr - 1.5), cy + math.sin(ang) * (rr - 1.5), '#3c424e')
 
     def save(self, name):
         path = os.path.normpath(os.path.join(OUT, name))
@@ -60,1102 +126,927 @@ class Pen:
         print('wrote', path, self.im.size)
 
 
-# ---------------------------------------------------------------- Judy's house
-def make_house():
-    W, H = 236, 168
-    p = Pen(W, H)
-    K = '#15121c'          # outlines
-    SIDE, SIDE_SH, SIDE_LINE = '#f1e5ad', '#d8c88a', '#d3c184'
-    ROOF, ROOF_DK, ROOF_LT = '#868c96', '#676d78', '#9aa0aa'
-    SNOW, SNOW_SH = '#f3f7ff', '#c6d4ea'
-    WIN, WIN_HI = '#ffd45e', '#fff4b8'
-    FRAME = '#fbfbf4'
-    SHUT, SHUT_LT = '#1c1c24', '#34343e'
-
-    # ---- driveway (left), from the garage down to the street
-    p.poly([(0, 118), (40, 118), (50, 150), (0, 152)], '#8e8e98')
-    p.poly([(0, 118), (40, 118), (41, 121), (0, 121)], '#76767f')
-    for y in (130, 141):
-        p.line([(0, y), (44 + (y - 118) // 4, y)], '#7c7c86')
-    for x, y in ((8, 126), (26, 135), (14, 146), (34, 144)):
-        p.rect(x, y, x + 4, y + 1, SNOW)
-
-    # ---- garage (attached, left)
-    p.poly([(0, 86), (22, 64), (50, 64), (50, 122), (0, 122)], SIDE)
-    p.poly([(0, 86), (22, 64), (50, 64), (46, 70), (20, 70), (0, 90)], ROOF)
-    p.poly([(0, 86), (22, 64), (26, 64), (2, 87)], SNOW)       # snow on the left slope
-    p.rect(20, 63, 50, 65, SNOW)
-    p.rect(0, 90, 50, 91, '#4e535c')                               # garage roof edge shadow
-    p.rect(6, 96, 38, 121, FRAME)                                  # garage door
-    p.rect(8, 98, 36, 120, '#d9d3c0')
-    for y in (102, 107, 112, 117):
-        p.line([(8, y), (36, y)], '#b3ad9c')
-    for x in range(8, 37, 6):
-        p.px(x, 99, '#a9d8f0')
-    p.rect(6, 95, 38, 95, K)
-    p.line([(5, 96), (5, 121)], K); p.line([(39, 96), (39, 121)], K)
-
-    # ---- main roof (front slope of the steep gable)
-    p.poly([(41, 75), (56, 28), (228, 28), (233, 75)], ROOF)
-    # shingle rows: staggered short dashes
-    for i, y in enumerate(range(33, 74, 4)):
-        t = (y - 28) / 47.0
-        xl = int(56 - 15 * t) + 2
-        xr = int(228 + 5 * t) - 2
-        off = 3 if i % 2 else 0
-        for x in range(xl + off, xr, 6):
-            p.line([(x, y), (min(x + 3, xr), y)], ROOF_DK)
-        p.line([(xl, y + 2), (xr, y + 2)], ROOF_LT if i % 3 == 0 else ROOF)
-    # snow dusting on the roof: cap on the ridge and patches lower down
-    p.rect(54, 27, 230, 30, SNOW)
-    p.rect(54, 31, 230, 31, SNOW_SH)
-    for x0, x1, y in ((70, 92, 40), (120, 134, 46), (160, 190, 38), (196, 214, 52), (84, 100, 58), (140, 160, 62)):
-        p.rect(x0, y, x1, y + 1, SNOW)
-        p.px(x0 - 1, y + 1, SNOW_SH); p.px(x1 + 1, y + 1, SNOW_SH)
-    p.line([(41, 75), (56, 28)], K)
-    p.line([(228, 28), (233, 75)], K)
-    p.rect(228, 27, 230, 75, SNOW)   # snow on the right rake edge
-
-    # satellite dish on the left roof edge
-    p.ell([44, 44, 56, 58], '#d4d8de', K)
-    p.ell([47, 47, 53, 55], '#aeb4bd')
-    p.line([(50, 51), (58, 47)], '#3a3a44')
-    p.px(58, 46, '#3a3a44')
-
-    # tall rooftop TV antenna
-    ax = 170
-    p.rect(ax, 4, ax + 1, 28, '#2a2a32')
-    p.line([(ax - 2, 28), (ax - 6, 34)], '#2a2a32'); p.line([(ax + 3, 28), (ax + 7, 34)], '#2a2a32')
-    for i, (half, y) in enumerate(((16, 7), (13, 11), (10, 15), (7, 19))):
-        p.line([(ax - half, y), (ax + half + 1, y)], '#3a3a44')
-        p.px(ax - half, y - 1, SNOW); p.px(ax + half + 1, y - 1, SNOW)
-    p.line([(ax + 1, 5), (ax + 12, 1)], '#3a3a44'); p.line([(ax, 5), (ax - 10, 2)], '#3a3a44')
-    p.line([(ax + 1, 24), (196, 40)], '#20202a')    # guy wires
-    p.line([(ax, 24), (146, 40)], '#20202a')
-
-    # small brick chimney
-    p.rect(178, 20, 186, 30, '#9e4434')
-    for y in (23, 26, 29):
-        p.line([(178, y), (186, y)], '#73301f')
-    for x in (181, 184):
-        p.px(x, 22, '#73301f'); p.px(x - 1, 25, '#73301f'); p.px(x, 28, '#73301f')
-    p.rect(177, 18, 187, 20, SNOW)
-    p.rect(177, 18, 187, 18, '#ffffff')
-
-    # ---- eaves, fascia and Christmas lights
-    p.rect(40, 74, 234, 78, FRAME)
-    p.rect(40, 78, 234, 79, '#b9b4a2')
-    p.rect(40, 74, 234, 74, SNOW)
-    lights = ['#ff3b3b', '#3fe05a', '#ffd23f', '#4da6ff', '#ff7ad9']
-    for i, x in enumerate(range(44, 232, 6)):
-        col = lights[i % len(lights)]
-        p.px(x, 80, '#202020')
-        p.rect(x - 1, 81, x + 1, 83, col)
-        p.px(x, 82, '#ffffff')
-
-    # ---- walls: pale yellow clapboard
-    p.rect(44, 80, 230, 136, SIDE)
-    for y in range(84, 136, 4):
-        p.line([(45, y), (229, y)], SIDE_LINE)
-    p.rect(226, 80, 230, 136, SIDE_SH)      # right corner board
-    p.rect(44, 80, 46, 136, SIDE_SH)
-    p.rect(44, 136, 230, 138, '#8a8a80')    # foundation
-    p.rect(40, 79, 40, 136, K)
-
-    def shutters(x0, x1, y0, y1):
-        for sx in (x0, x1):
-            p.rect(sx, y0, sx + 6, y1, SHUT)
-            for y in range(y0 + 2, y1 - 1, 3):
-                p.line([(sx + 1, y), (sx + 5, y)], SHUT_LT)
-            p.line([(sx, y0), (sx, y1)], K); p.line([(sx + 6, y0), (sx + 6, y1)], K)
-
-    def glow_window(x0, y0, x1, y1, cols, rows):
-        p.rect(x0, y0, x1, y1, FRAME)
-        p.rect(x0 + 2, y0 + 2, x1 - 2, y1 - 2, WIN)
-        p.rect(x0 + 3, y0 + 3, x0 + 4, y0 + 4, WIN_HI)
-        w = (x1 - 2) - (x0 + 2)
-        for i in range(1, cols):
-            x = x0 + 2 + w * i // cols
-            p.line([(x, y0 + 2), (x, y1 - 2)], FRAME)
-        h = (y1 - 2) - (y0 + 2)
-        for j in range(1, rows):
-            y = y0 + 2 + h * j // rows
-            p.line([(x0 + 2, y), (x1 - 2, y)], FRAME)
-        p.d.rectangle([x0, y0, x1, y1], outline=rgb('#8c8676'))
-
-    # bay window (left): three faces, black shutters
-    shutters(50, 100, 90, 116)
-    p.poly([(57, 90), (63, 86), (94, 86), (100, 90), (100, 116), (94, 119), (63, 119), (57, 116)], FRAME)
-    p.poly([(58, 91), (63, 88), (63, 116), (58, 114)], WIN)           # left angled face
-    p.rect(65, 89, 92, 116, WIN)                                      # front face
-    p.poly([(94, 88), (99, 91), (99, 114), (94, 116)], WIN)           # right angled face
-    p.rect(66, 90, 68, 92, WIN_HI)
-    for x in (74, 83):
-        p.line([(x, 89), (x, 116)], FRAME); p.line([(x + 1, 89), (x + 1, 116)], FRAME)
-    p.line([(65, 98), (92, 98)], FRAME)
-    p.line([(59, 99), (62, 99)], FRAME); p.line([(95, 99), (98, 99)], FRAME)
-    p.poly([(57, 90), (63, 86), (94, 86), (100, 90)], SNOW)           # snow on the bay roof
-    p.line([(63, 119), (94, 119)], '#9a9482')
-    p.rect(62, 119, 65, 124, FRAME); p.rect(92, 119, 95, 124, FRAME)  # bay brackets
-
-    # front door with scalloped-top window, "41" beside it
-    p.rect(116, 87, 136, 128, FRAME)
-    p.rect(118, 89, 134, 128, '#f2f2ea')
-    p.rect(120, 91, 132, 106, '#3b3b46')                              # door window
-    p.rect(121, 92, 131, 105, '#c9d3dc')
-    for x in (122, 125, 128, 131):                                    # scalloped valance
-        p.rect(x - 1, 92, x + 1, 93, '#ffffff')
-    p.rect(121, 98, 131, 98, '#e8eef2')
-    p.line([(120, 109), (132, 124)], '#d2d2c8'); p.line([(132, 109), (120, 124)], '#d2d2c8')
-    p.rect(120, 108, 132, 108, '#d2d2c8'); p.rect(120, 125, 132, 125, '#d2d2c8')
-    p.px(131, 112, '#2a2a2a')
-    p.rect(116, 87, 136, 87, K)
-    # house number 41
-    for dx, glyph in ((0, ['#.#', '#.#', '###', '..#', '..#']), (4, ['.#.', '##.', '.#.', '.#.', '###'])):
-        for gy, row in enumerate(glyph):
-            for gx, ch in enumerate(row):
-                if ch == '#':
-                    p.px(108 + dx + gx, 92 + gy, '#1a1a22')
-    # little porch light
-    p.rect(113, 86, 115, 89, '#2a2a2a'); p.px(114, 88, '#fff4b8')
-
-    # steps and wrought-iron railings
-    p.rect(112, 128, 140, 130, '#bdbdb6'); p.rect(112, 130, 140, 130, '#8e8e88')
-    p.rect(110, 131, 142, 133, '#c8c8c0'); p.rect(110, 133, 142, 133, '#8e8e88')
-    p.rect(108, 134, 144, 136, '#d0d0c8'); p.rect(108, 136, 144, 136, '#8e8e88')
-    p.rect(112, 128, 118, 128, SNOW); p.rect(134, 128, 140, 128, SNOW)
-    for rx in (107, 145):
-        p.line([(rx, 112), (rx, 134)], '#141418')
-        p.line([(rx + (3 if rx < 120 else -3), 114), (rx + (3 if rx < 120 else -3), 134)], '#141418')
-        for y in (118, 124, 130):
-            p.px(rx + (1 if rx < 120 else -1), y, '#141418')
-        p.px(rx, 111, '#141418')
-    p.line([(107, 112), (116, 106)], '#141418'); p.line([(145, 112), (136, 106)], '#141418')
-
-    # right window with little awning and black shutters
-    shutters(150, 204, 90, 116)
-    p.rect(158, 84, 202, 87, '#e8e8e0')        # awning
-    p.rect(158, 87, 202, 88, '#bdbdb4')
-    p.rect(158, 84, 202, 84, SNOW)
-    glow_window(158, 90, 202, 117, 3, 2)
-    p.rect(157, 117, 203, 118, FRAME)
-
-    # ---- lawn with snow
-    p.rect(0, 137, W - 1, 150, '#e9eef8')
-    p.rect(0, 150, W - 1, 151, '#c9d4e8')
-    for x, y in ((60, 142), (100, 146), (150, 141), (190, 145), (214, 140), (30, 150)):
-        p.line([(x, y), (x + 5, y)], '#ffffff')
-    p.poly([(0, 118), (40, 118), (50, 150), (0, 152)], '#9a9aa4')   # driveway again, on top of the lawn
-    for x, y in ((8, 126), (26, 135), (14, 146), (34, 144)):
-        p.rect(x, y, x + 4, y + 1, SNOW)
-
-    # walkway from the steps to the street
-    p.poly([(110, 137), (144, 137), (148, 151), (106, 151)], '#a4a4ac')
-    p.line([(110, 137), (106, 151)], '#7e7e86'); p.line([(144, 137), (148, 151)], '#7e7e86')
-    p.rect(112, 140, 118, 141, SNOW); p.rect(134, 146, 141, 147, SNOW)
-
-    # ---- big dark burgundy Japanese maple (left lawn)
-    lobes = [(22, 112, 20, 16), (40, 104, 18, 15), (58, 112, 17, 14), (14, 124, 14, 12),
-             (34, 122, 22, 15), (56, 124, 16, 12), (26, 132, 16, 9), (48, 133, 16, 9)]
-    for cx, cy, rx, ry in lobes:
-        p.ell([cx - rx - 1, cy - ry - 1, cx + rx + 1, cy + ry + 1], K)
-    for cx, cy, rx, ry in lobes:
-        p.ell([cx - rx, cy - ry, cx + rx, cy + ry], '#5a1428')
-    for cx, cy, rx, ry in ((22, 110, 15, 11), (40, 102, 13, 10), (56, 110, 12, 9), (34, 120, 16, 10)):
-        p.ell([cx - rx, cy - ry, cx + rx, cy + ry], '#7a2038')
-    for cx, cy, rx, ry in ((20, 107, 9, 6), (39, 99, 8, 5), (54, 107, 7, 4)):
-        p.ell([cx - rx, cy - ry, cx + rx, cy + ry], '#9a2e48')
-    # leafy texture
-    for x, y in ((14, 116), (28, 118), (46, 112), (62, 118), (36, 128), (50, 126), (20, 128), (58, 130)):
-        p.px(x, y, '#3e0c1c'); p.px(x + 2, y + 1, '#b03a56')
-    # snow on top of the bush
-    for x0, x1, y in ((12, 24, 99), (32, 46, 90), (52, 62, 100)):
-        p.rect(x0, y, x1, y + 1, SNOW)
-    p.rect(30, 138, 40, 141, '#3a2418')   # trunk
-
-    # small planter by the steps and the stone bunny
-    p.rect(150, 130, 156, 136, '#2a5aa8'); p.rect(149, 129, 157, 130, '#c0703a')
-    p.ell([148, 124, 158, 131], '#2e7a32')
-    p.rect(176, 130, 179, 136, '#c8c8c4'); p.rect(176, 127, 177, 130, '#c8c8c4'); p.rect(178, 127, 179, 130, '#c8c8c4')
-
-    # ---- tall green shrub on the right
-    p.poly([(206, 137), (204, 112), (208, 98), (214, 92), (220, 98), (226, 106), (228, 137)], K)
-    p.poly([(207, 136), (206, 112), (209, 100), (214, 94), (219, 99), (224, 107), (226, 136)], '#2f7a2c')
-    p.poly([(210, 134), (209, 112), (212, 102), (215, 98), (216, 134)], '#3f9a38')
-    for x, y in ((212, 108), (218, 112), (214, 120), (220, 124), (211, 128), (217, 131)):
-        p.line([(x, y), (x + 2, y - 2)], '#1d5218')
-    p.rect(211, 93, 218, 94, SNOW); p.px(207, 104, SNOW)
-
-    # foundation shadow line
-    p.save('judy_house.png')
-
-
-# ---------------------------------------------------------------- Jeff's daughter
-# 36 x 37 frame, two frames: 0 = arm up waving, 1 = arm out waving. Same drawing, different arm.
-# Small kid-sized girl (~24px tall) sitting in the truck bed: light brown ponytail,
-# pink sleeveless top, big smile, waving. No ice cream.
-DAUGHTER_PAL = {
-    'k': '#2a1a12', 'h': '#a8743e', 'H': '#c99256', 'l': '#e0b276',
-    's': '#f6d3ae', 'S': '#dba982', 'e': '#2b4a6a', 'w': '#ffffff',
-    'm': '#c8323c', 'p': '#f4a0c0', 'P': '#d8789e', 'r': '#ff6f9a',
-}
-DAUGHTER_BODY = [
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "...............kkkkkk...............",
-    ".............kkhHHHHhkk.............",
-    "............khHHlllHHhhk............",
-    ".....kkk....khHHHHHHHhhk............",
-    "....kHHhkk..khHHHHHHHhhk............",
-    "....khHHhhk.khhsssssshhk............",
-    ".....khHHhk.khsssssssshk............",
-    "......khhk..kssssssssssk............",
-    ".......kkk..ksessssesesk............",
-    "............kSssssssssSk............",
-    ".............ksmmwwmmsk.............",
-    ".............kSssmmmssSk............",
-    "..............kksssskk..............",
-    ".............kpppkSSkppk............",
-    ".............kpPppppppPk............",
-    ".............kpPppppppPk............",
-    ".............kpppppppppk............",
-    ".............kPpppppppPk............",
-    ".............kkkkkkkkkkk............",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-]
-# waving arms, stamped on top: frame 0 arm raised, frame 1 arm swung outward
-DAUGHTER_ARM_UP = [
-    "..kk..",
-    ".kssk.",
-    ".kssk.",
-    ".ksssk",
-    "..kssk",
-    "..kSsk",
-    "...kkk",
-]
-DAUGHTER_ARM_OUT = [
-    "kk.......",
-    "ksskkkk..",
-    ".ksssssk.",
-    "..kkkkkk.",
-]
-
-
-def make_daughter():
-    return make_daughter_fixed()
-    base = from_ascii(DAUGHTER_BODY, DAUGHTER_PAL)
-    frames = []
-    for i in range(2):
-        f = base.copy()
-        arm, x, y = (DAUGHTER_ARM_UP, 7, 19) if i == 0 else (DAUGHTER_ARM_OUT, 4, 25)
-        for ay, row in enumerate(arm):
-            for ax, ch in enumerate(row):
-                if ch != '.':
-                    f.putpixel((x + ax, y + ay), rgb(DAUGHTER_PAL[ch]))
-        frames.append(f)
-    w, h = 36, 37
-    sheet = Image.new('RGBA', (w * 2, h), (0, 0, 0, 0))
-    for i, f in enumerate(frames):
-        sheet.paste(f, (i * w, 0))
-    path = os.path.normpath(os.path.join(OUT, 'jeff_daughter.png'))
-    sheet.save(path)
-    print('wrote', path, sheet.size, 'frame', (w, h))
-
-
-# ------------------------------------------------------------- Jeff's truck
-def make_truck():
-    W, H = 100, 46
-    p = Pen(W, H)
-    K = '#0c0c12'
-    GRY, GRY_DK, GRY_LT, GRY_MID = '#4a4f5a', '#2f333c', '#6b7280', '#3c414b'
-
-    # truck bed (left), open top
-    p.rect(1, 15, 44, 36, GRY)
-    p.rect(2, 17, 44, 18, GRY_LT)              # top rail highlight
-    p.rect(2, 23, 44, 35, GRY_MID)
-    p.rect(3, 19, 43, 22, '#1a1c22')           # inside of the bed, shadowed
-    p.line([(1, 15), (1, 36)], K)
-    for x in range(8, 42, 7):                  # bed panel ridges
-        p.line([(x, 24), (x, 34)], GRY_DK)
-    p.rect(30, 27, 37, 28, '#b8bcc4')          # bed handle
-    p.line([(1, 15), (44, 15)], K)
-
-    # cab
-    p.poly([(44, 36), (44, 8), (48, 4), (70, 4), (76, 17), (80, 18), (80, 36)], GRY)
-    p.line([(44, 8), (48, 4), (70, 4), (76, 17)], K)
-    p.line([(44, 8), (44, 36)], K)
-    p.rect(45, 5, 69, 6, '#eef3fc')            # snow on the cab roof
-    p.poly([(48, 8), (68, 8), (72, 16), (48, 16)], '#9fd0ee')   # side window
-    p.poly([(50, 9), (56, 9), (52, 15), (49, 15)], '#d8f0ff')
-    p.rect(59, 8, 60, 16, K)                   # window pillar
-    p.rect(46, 17, 74, 18, GRY_LT)
-    p.rect(46, 30, 78, 35, GRY_DK)             # lower body shade
-    p.rect(66, 20, 70, 21, '#c8ccd4')          # door handle
-    p.line([(64, 18), (64, 35)], GRY_DK)       # door gap
-    p.rect(76, 14, 79, 17, '#202028')          # mirror
-
-    # hood: buckled up into a sharp crumpled peak, with crease lines
-    p.poly([(80, 18), (84, 15), (87, 8), (90, 14), (93, 11), (96, 18), (96, 24), (80, 24)], GRY)
-    p.line([(80, 18), (84, 15), (87, 8), (90, 14), (93, 11), (96, 18)], K)
-    p.line([(87, 9), (86, 17)], GRY_LT)        # ridge highlight
-    p.line([(88, 10), (90, 20)], GRY_DK)
-    p.line([(92, 13), (94, 21)], GRY_LT)
-    p.line([(81, 21), (85, 19), (86, 22)], '#15171c')
-    p.line([(90, 19), (95, 22)], '#15171c')
-
-    # smashed front: caved-in grille, broken headlight, fender pushed back
-    p.poly([(96, 18), (99, 21), (97, 25), (99, 28), (96, 32), (93, 30), (95, 25), (93, 21)], GRY_DK)
-    p.line([(96, 18), (99, 21), (97, 25), (99, 28), (96, 32)], K)
-    p.rect(92, 23, 96, 26, '#8c98a4')          # smashed headlight
-    p.px(93, 24, '#e8f0f8'); p.px(95, 25, '#3a4048')
-    p.line([(92, 27), (95, 29)], '#15171c')
-    p.rect(80, 24, 92, 33, GRY_MID)
-    p.line([(81, 27), (90, 26)], GRY_DK)
-    p.line([(82, 31), (91, 30)], GRY_DK)
-
-    # bent bumper: twisted, one end hanging down
-    p.poly([(86, 33), (95, 33), (99, 35), (98, 37), (94, 36), (90, 38), (86, 36)], '#9aa0aa')
-    p.line([(86, 33), (95, 33), (99, 35)], '#d0d4dc')
-    p.line([(86, 36), (90, 38), (94, 36), (98, 37)], K)
-    p.poly([(95, 37), (98, 38), (97, 42), (95, 41)], '#6a707a')   # hanging piece
-    p.line([(97, 42), (95, 41)], K)
-
-    # rocker panel
-    p.rect(2, 35, 86, 37, '#1e2128')
-
-    # wheels
-    for cx in (18, 76):
-        p.ell([cx - 7, 29, cx + 7, 43], K)
-        p.ell([cx - 6, 30, cx + 6, 42], '#1c1c22')
-        p.ell([cx - 3, 33, cx + 3, 39], '#b8bcc4')
-        p.ell([cx - 1, 35, cx + 1, 37], '#5a5e66')
-    p.save('jeff_truck.png')
-
-
-# --------------------------------------------------------- Jeff on rollerblades
-# 36 x 42 frame, facing right. Frames: 0 = stride A, 1 = stride B, 2 = jump.
-# Jeff (from images/Jeff.png and his portrait): backwards camo cap with the brim
-# sticking out behind, short brown hair, full brown beard, black t-shirt, gold chain,
-# baggy blue jeans, inline skates.
-BLADE_PAL = {
-    'k': '#14100e',
-    'c': '#4f5a34', 'C': '#6b7444', 'd': '#333a22', 'v': '#5a4630',   # camo cap
-    'h': '#4a3020', 'H': '#65442c',                                     # hair
-    's': '#e0a070', 'S': '#b87850', 'e': '#201008', 'q': '#f4f4f4',     # skin, eye
-    'f': '#4a3424', 'F': '#5e4430',                                     # beard
-    't': '#26262c', 'T': '#3a3a44',                                     # black t-shirt
-    'g': '#e8c040',                                                    # gold chain
-    'a': '#e0a070',
-    'j': '#3a5a9a', 'J': '#2a4276', 'L': '#5278bc',                     # baggy jeans
-    'n': '#23232b', 'N': '#3c3c48', 'o': '#ff9a2a', 'w': '#f4f4f4',     # skates
-}
-# Head, torso and arms shared by all frames (arms drawn in, swinging).
-BLADE_TOP_A = [
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    ".........kkkkkkk....................",
-    ".......kkcCccvccdk..................",
-    ".kkkkkkccdccCccdcdk.................",
-    ".kdddddccvccdccCccdk................",
-    "..kkkkkccdcCccvccddk................",
-    ".......khhddddddddk.................",
-    ".......khhssssssssk.................",
-    ".......kHhsssqssqssk................",
-    ".......kHhsssssssssk................",
-    ".......kfHsssSssssssk...............",
-    ".......kfffsssssssssk...............",
-    ".......kffffFFFFFFffk...............",
-    "........kffffFFFFffk................",
-    ".........kkfffffkkk.................",
-    ".........kttgttttgttk...............",
-    "..kk....kttttgggggtttk....kk........",
-    ".kttk..kttttttttgtttttk..kttk.......",
-    ".ktttk.kTttttttttttttTk.ktttk.......",
-    ".kSttk.kTttttttttttttTk.kttk........",
-    "..ksskkTTttttttttttTTTkkttk.........",
-    "..kssskkTTttttttttTTTkkssk..........",
-    "...kSsk.kkkkkkkkkkkkk.kSsk..........",
-    "....kkk.kjjjjjjjjjjjk..kkk..........",
-    ".......kjjjjjjjjjjjjjk..............",
-    ".......kLjjjjjjjjjjJjk..............",
-]
-BLADE_TOP_B = [
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    ".........kkkkkkk....................",
-    ".......kkcCccvccdk..................",
-    ".kkkkkkccdccCccdcdk.................",
-    ".kdddddccvccdccCccdk................",
-    "..kkkkkccdcCccvccddk................",
-    ".......khhddddddddk.................",
-    ".......khhssssssssk.................",
-    ".......kHhsssqssqssk................",
-    ".......kHhsssssssssk................",
-    ".......kfHsssSssssssk...............",
-    ".......kfffsssssssssk...............",
-    ".......kffffFFFFFFffk...............",
-    "........kffffFFFFffk................",
-    ".........kkfffffkkk.................",
-    ".........kttgttttgttk...............",
-    "........kttttgggggtttk..........kk..",
-    ".......kttttttttgtttttk........kttk.",
-    ".......kTttttttttttttTk.......ktttk.",
-    "..kkk..kTttttttttttttTk......kttk...",
-    ".ktttk.kTTttttttttttTTkkkkkkkkssk...",
-    "..ktttkkTTttttttttTTTkkssssssssk....",
-    "...kkkk.kkkkkkkkkkkkk..kkkkkkkk.....",
-    "........kjjjjjjjjjjjk...............",
-    ".......kjjjjjjjjjjjjjk..............",
-    ".......kLjjjjjjjjjjJjk..............",
-]
-BLADE_TOP_J = [
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    ".........kkkkkkk....................",
-    ".......kkcCccvccdk..................",
-    ".kkkkkkccdccCccdcdk.................",
-    ".kdddddccvccdccCccdk................",
-    "..kkkkkccdcCccvccddk................",
-    ".......khhddddddddk.................",
-    ".......khhssssssssk.................",
-    ".......kHhsssqssqssk................",
-    ".......kHhsssssssssk................",
-    ".......kfHsssSssssssk...............",
-    ".......kfffsssssssssk...............",
-    ".......kffffFFFFFFffk...............",
-    "........kffffFFFFffk................",
-    ".........kkfffffkkk.................",
-    "kk.......kttgttttgttk........kk.....",
-    "kttk....kttttgggggtttk......kttk....",
-    ".kttk..kttttttttgtttttk....kttk.....",
-    ".ktttk.kTttttttttttttTk...kttk......",
-    "..ktttkkTttttttttttttTk..kttk.......",
-    "...kSstkTTttttttttttTTkkkkk.........",
-    "....kkk.kTTttttttttTTTk.............",
-    "........kkkkkkkkkkkkkkk.............",
-    "........kjjjjjjjjjjjk...............",
-    ".......kjjjjjjjjjjjjjk..............",
-    ".......kLjjjjjjjjjjJjk..............",
-]
-# Baggy jeans legs and skates per frame.
-BLADE_A = [   # stride A: back leg pushing, front leg reaching
-    ".......kjjjjjjjjjjjjjk..............",
-    "......kjjjjjjkkjjjjjjjk.............",
-    ".....kjjjjjk..kjjjjjjjk.............",
-    "....kjjjjjk....kjjjjjjk.............",
-    "...kjjjjjk......kjjjjjk.............",
-    "...kjjjjk........kjjjjk.............",
-    "..kjjjjjk........kjjjjjk............",
-    "..kJjjjJk........kJjjjJk............",
-    "..kkkkkkk........kkkkkkk............",
-    "..knnnnnnk.......knnnnnnk...........",
-    "..kNoNNoNk.......kNoNNoNk...........",
-    "..kkkkkkkk.......kkkkkkkk...........",
-    "....................................",
-]
-BLADE_B = [   # stride B: legs passing under him
-    ".......kjjjjjjjjjjjjjk..............",
-    ".......kjjjjjjjjjjjjjk..............",
-    "........kjjjjjkkjjjjjk..............",
-    "........kjjjjk..kjjjjk..............",
-    "........kjjjk...kjjjjk..............",
-    ".......kjjjjk....kjjjjk.............",
-    ".......kjjjjk....kjjjjjk............",
-    ".......kJjjJk....kJjjjJk............",
-    ".......kkkkkk....kkkkkkk............",
-    ".......knnnnk....knnnnnnk...........",
-    ".......kNoNoNk...kNoNNoNk...........",
-    ".......kkkkkkk...kkkkkkkk...........",
-    "....................................",
-]
-BLADE_JUMP = [  # airborne: knees tucked up
-    ".......kjjjjjjjjjjjjjk..............",
-    "......kjjjjjjjjjjjjjjjk.............",
-    ".....kjjjjjjkkkkjjjjjjjk............",
-    "....kjjjjjjk....kjjjjjjk............",
-    "....kjjjjjk......kjjjjjk............",
-    "....kJjjjJk......kJjjjJk............",
-    "....kkkkkkk......kkkkkkk............",
-    "....knnnnnk......knnnnnk............",
-    "....kNoNoNk......kNoNoNk............",
-    "....kkkkkkk......kkkkkkk............",
-    "....................................",
-    "....................................",
-    "....................................",
-]
-
-
-def make_blade():
-    frames = [from_ascii(top + legs, BLADE_PAL) for top, legs in
-              ((BLADE_TOP_A, BLADE_A), (BLADE_TOP_B, BLADE_B), (BLADE_TOP_J, BLADE_JUMP))]
-    w, h = 36, 42
-    sheet = Image.new('RGBA', (w * 3, h), (0, 0, 0, 0))
-    for i, f in enumerate(frames):
-        sheet.paste(f.crop((0, 0, w, h)), (i * w, 0))
-    path = os.path.normpath(os.path.join(OUT, 'jeff_blade.png'))
-    sheet.save(path)
-    print('wrote', path, sheet.size, 'frame', (w, h))
-
-
-
-
-# ================================================================ helpers
-def sheet_of(frames, name, fw, fh):
-    """Lay frames out left to right in one PNG."""
+def save_sheet(frames, name):
+    fw, fh = frames[0].size
     sheet = Image.new('RGBA', (fw * len(frames), fh), (0, 0, 0, 0))
     for i, f in enumerate(frames):
         sheet.paste(f, (i * fw, 0))
     path = os.path.normpath(os.path.join(OUT, name))
     sheet.save(path)
-    print('wrote', path, sheet.size, 'frame', (fw, fh))
+    print('wrote', path, sheet.size, f'({len(frames)}x {fw}x{fh})')
 
 
-def stamp_pal(im, rows, x0, y0, pal):
-    for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            if ch != '.' and ch in pal:
-                im.putpixel((x0 + x, y0 + y), rgb(pal[ch]))
+def draw_face_16(c, x, y, w, h, skin=('#f8d6b4', '#e6b286', '#c0825a'),
+                 eye='#1a2234', smile=True, cheek='#ec8888', facing='right'):
+    """Draw a clean, expressive 2-eye 16-bit face (never 3 eyes!)."""
+    hi, mid, sh = skin
+    c.ell([x, y, x + w, y + h], mid)
+    c.ell([x + 1, y + 1, x + w - 2, y + h - 2], hi)
+    # lower jaw / shadow
+    for xx in range(x + 1, x + w):
+        c.px(xx, y + h, sh)
+        if xx > x + 1 and xx < x + w - 1:
+            c.px(xx, y + h - 1, mid)
+    ey = y + max(2, h // 2 - 1)
+    if facing == 'right':
+        ex1, ex2 = x + w - 4, x + w - 2
+        if w >= 9:
+            ex1, ex2 = x + w - 5, x + w - 2
+        c.px(ex1, ey, eye); c.px(ex2, ey, eye)
+        if h >= 8:
+            c.px(ex1, ey - 1, sh); c.px(ex2, ey - 1, sh)   # subtle brows
+        if cheek:
+            c.px(ex1 - 1, ey + 2, cheek)
+        if smile:
+            my = y + h - 2
+            c.px(ex1, my, '#b03c42'); c.px(ex1 + 1, my, '#d85058')
+            if w >= 9:
+                c.px(ex1 + 2, my - 1, '#b03c42')
+    else:  # front-facing (e.g. kids waving in truck bed)
+        cx = x + w // 2
+        ex1, ex2 = cx - 2, cx + 2 if w >= 9 else cx + 1
+        c.px(ex1, ey, eye); c.px(ex2, ey, eye)
+        if cheek:
+            c.px(ex1 - 1, ey + 2, cheek); c.px(ex2 + 1, ey + 2, cheek)
+        if smile:
+            my = y + h - 2
+            c.px(cx - 1, my, '#c43e48'); c.px(cx, my, '#e86870'); c.px(cx + 1, my, '#c43e48')
 
 
-# ---------------------------------------------------------------- Jeff's daughter (fixed face + ponytail)
-def fix_daughter():
-    """Redraw the face and ponytail on top of the existing little-girl drawing."""
-    pass
+# ================================================================ 1. JUDY'S HOUSE (16-bit)
+def make_house():
+    W, H = 244, 172
+    p = Canvas16(W, H)
+    K = '#1a1828'
+    SNOW_HI, SNOW_MID, SNOW_SH = '#ffffff', '#e6effc', '#b4c6e4'
+    SIDING = ['#f7ecc0', '#efe0a8', '#e3d090', '#d2bc7a']
+
+    # ---- Driveway (left, shaded concrete with snow patches)
+    p.poly([(0, 120), (42, 120), (54, 158), (0, 160)], '#7d8290')
+    p.poly([(0, 120), (42, 120), (44, 125), (0, 125)], '#606674')
+    for y in (132, 144, 154):
+        p.line([(0, y), (46 + (y - 120) // 4, y)], '#6b707e')
+    for sx, sy, sw in ((6, 127, 8), (24, 138, 10), (10, 150, 9), (34, 148, 7)):
+        p.rect(sx, sy, sx + sw, sy + 2, SNOW_MID)
+        p.rect(sx + 1, sy, sx + sw - 1, sy, SNOW_HI)
+
+    # ---- Attached garage (left)
+    p.poly([(0, 88), (22, 66), (52, 66), (52, 126), (0, 126)], '#e8d89e')
+    for y in range(90, 125, 4):
+        p.line([(1, y), (48, y)], '#ccb87c')
+    p.poly([(0, 88), (22, 66), (52, 66), (48, 73), (22, 73), (0, 94)], '#767e8c')
+    # snow on garage roof
+    p.poly([(0, 87), (22, 65), (52, 65), (52, 68), (23, 68), (2, 89)], SNOW_MID)
+    p.line([(0, 86), (22, 64), (52, 64)], SNOW_HI)
+    p.rect(0, 93, 52, 95, '#4c5260')
+    # paneled garage door with top windows
+    p.rect(6, 98, 40, 125, '#f6f6ee')
+    p.rect(8, 100, 38, 124, '#dcd6c4')
+    for y in (106, 112, 118):
+        p.line([(8, y), (38, y)], '#b6b09c')
+        p.line([(8, y + 1), (38, y + 1)], '#ece8dc')
+    for wx in (10, 17, 24, 31):
+        p.rect(wx, 101, wx + 4, 104, '#5a6a80')
+        p.rect(wx + 1, 102, wx + 3, 103, '#a4c4e0')
+    p.line([(5, 98), (5, 125)], K); p.line([(41, 98), (41, 125)], K); p.line([(5, 97), (41, 97)], K)
+
+    # ---- Main steep shingled roof
+    p.poly([(42, 77), (58, 28), (234, 28), (240, 77)], '#7e8694')
+    # 16-bit vertical roof shading + staggered shingled texture
+    for i, y in enumerate(range(30, 76, 3)):
+        t = (y - 28) / 49.0
+        xl = int(58 - 16 * t) + 1
+        xr = int(234 + 6 * t) - 1
+        base = '#8c94a4' if y < 44 else ('#7a8290' if y < 60 else '#68707e')
+        dk = '#646c7a' if y < 44 else ('#565e6c' if y < 60 else '#484f5c')
+        hi = '#a0a8b8' if y < 48 else '#8a92a0'
+        p.line([(xl, y), (xr, y)], base)
+        p.line([(xl, y + 1), (xr, y + 1)], base)
+        p.line([(xl, y + 2), (xr, y + 2)], dk)
+        off = 4 if i % 2 else 0
+        for x in range(xl + off, xr - 2, 7):
+            p.px(x, y, dk); p.px(x, y + 1, dk)
+            p.px(x + 2, y, hi)
+
+    # soft snowdrifts on the roof
+    p.rect(56, 26, 236, 30, SNOW_MID)
+    p.rect(56, 26, 236, 27, SNOW_HI)
+    p.rect(56, 31, 236, 32, SNOW_SH)
+    for x0, x1, y in ((72, 102, 41), (124, 146, 47), (166, 200, 39), (202, 224, 54), (86, 110, 60), (144, 172, 64)):
+        p.ell([x0, y - 1, x1, y + 3], SNOW_SH)
+        p.ell([x0 + 1, y - 2, x1 - 1, y + 1], SNOW_MID)
+        p.line([(x0 + 3, y - 1), (x1 - 3, y - 1)], SNOW_HI)
+    p.line([(42, 77), (58, 28)], K); p.line([(234, 28), (240, 77)], K)
+    p.line([(233, 28), (239, 77)], SNOW_MID)
+
+    # satellite dish on left roof edge (shaded 16-bit dish)
+    p.ell([44, 43, 58, 59], K)
+    p.ell([45, 44, 57, 58], '#cdd4de')
+    p.ell([47, 46, 56, 56], '#9aa4b4')
+    p.ell([46, 45, 52, 51], '#eef4fc')
+    p.line([(51, 51), (60, 46)], '#2c303a')
+    p.rect(59, 45, 61, 47, '#4a505e')
+
+    # iconic tall rooftop TV antenna
+    ax = 174
+    p.rect(ax, 3, ax + 1, 28, '#262a34')
+    p.px(ax, 3, '#6c7484')
+    p.line([(ax - 1, 28), (ax - 7, 35)], '#262a34')
+    p.line([(ax + 2, 28), (ax + 8, 35)], '#262a34')
+    for half, y in ((18, 6), (14, 10), (11, 14), (8, 18)):
+        p.line([(ax - half, y), (ax + half + 1, y)], '#4a5264')
+        p.line([(ax - half, y + 1), (ax + half + 1, y + 1)], '#222630')
+        p.px(ax - half, y - 1, SNOW_HI); p.px(ax + half + 1, y - 1, SNOW_HI)
+    p.line([(ax + 1, 4), (ax + 13, 1)], '#4a5264')
+    p.line([(ax, 4), (ax - 11, 2)], '#4a5264')
+    p.line([(ax + 1, 24), (202, 41)], '#202430')
+    p.line([(ax, 24), (148, 41)], '#202430')
+
+    # brick chimney with textured mortar & snow cap
+    p.rect(182, 18, 194, 30, '#8e3c2c')
+    for by in range(20, 30, 3):
+        p.line([(182, by), (194, by)], '#5c2418')
+        off = 2 if (by // 3) % 2 else 0
+        for bx in range(183 + off, 194, 4):
+            p.px(bx, by - 1, '#b0523c'); p.px(bx + 2, by - 1, '#6c2a1e')
+    p.rect(181, 16, 195, 19, SNOW_MID)
+    p.rect(182, 15, 194, 16, SNOW_HI)
+    p.rect(181, 19, 195, 19, SNOW_SH)
+
+    # ---- Eaves, gutter, and Christmas light bulbs
+    p.rect(40, 76, 241, 80, '#f4f4ec')
+    p.rect(40, 75, 241, 76, SNOW_HI)
+    p.rect(40, 80, 241, 82, '#b0aa98')
+    lights = ['#ff3844', '#3be864', '#ffd838', '#46b0ff', '#ff70d8']
+    for i, x in enumerate(range(44, 238, 7)):
+        col = lights[i % len(lights)]
+        p.px(x, 81, '#202028')
+        p.rect(x - 1, 82, x + 1, 84, col)
+        p.px(x, 83, '#ffffff')
+
+    # ---- Pale yellow clapboard walls with 16-bit shading + cast eave shadow
+    p.hgrad(44, 82, 236, 140, SIDING, dither=False)
+    # under-eave cast shadow
+    p.rect(44, 82, 236, 85, '#c4b074')
+    for y in range(86, 140, 4):
+        p.line([(45, y), (235, y)], '#bfa86c')
+        p.line([(45, y + 1), (235, y + 1)], '#faf2cc')
+    # corner trim boards
+    p.rect(44, 82, 47, 140, '#ece8d8'); p.line([(47, 82), (47, 140)], '#b8b098')
+    p.rect(233, 82, 236, 140, '#dcd6c4'); p.line([(233, 82), (233, 140)], '#b8b098')
+    p.rect(44, 140, 236, 143, '#7e807a'); p.line([(44, 140), (236, 140)], '#5c5e58')
+
+    def shutters(x0, x1, y0, y1):
+        for sx in (x0, x1):
+            p.rect(sx, y0, sx + 7, y1, '#1a1c26')
+            for y in range(y0 + 2, y1 - 1, 3):
+                p.line([(sx + 1, y), (sx + 6, y)], '#343a4c')
+                p.line([(sx + 1, y + 1), (sx + 6, y + 1)], '#12141c')
+            p.d.rectangle([sx, y0, sx + 7, y1], outline=rgba(K))
+
+    # ---- Bay window (left) with warm interior glow, curtains, and Christmas tree silhouette!
+    shutters(50, 104, 91, 120)
+    p.poly([(58, 91), (64, 87), (97, 87), (103, 91), (103, 120), (97, 123), (64, 123), (58, 120)], '#f8f8f0')
+    p.poly([(59, 92), (64, 89), (64, 119), (59, 117)], '#ffca54')
+    p.hgrad(66, 90, 95, 119, ['#ffe88a', '#ffd258', '#f0a838'], dither=True)
+    p.poly([(97, 89), (102, 92), (102, 117), (97, 119)], '#f4b442')
+    # cozy silhouetted Christmas tree inside the bay window!
+    p.poly([(80, 94), (72, 116), (88, 116)], '#2a6a34')
+    p.poly([(80, 94), (74, 108), (86, 108)], '#368440')
+    for tx, ty, tc in ((80, 95, '#fff4a0'), (77, 103, '#ff4040'), (83, 105, '#40b8ff'), (76, 111, '#ffd840'), (84, 112, '#ff5080')):
+        p.px(tx, ty, tc)
+    # curtains at edges
+    p.rect(66, 90, 68, 118, '#e8d8b0'); p.rect(93, 90, 95, 118, '#e8d8b0')
+    # mullions
+    for x in (75, 86):
+        p.rect(x, 90, x + 1, 119, '#f8f8f0')
+    p.rect(66, 100, 95, 101, '#f8f8f0')
+    p.rect(66, 110, 95, 110, '#f8f8f0')
+    p.line([(59, 101), (63, 101)], '#f8f8f0'); p.line([(98, 101), (102, 101)], '#f8f8f0')
+    p.poly([(58, 90), (64, 86), (97, 86), (103, 90)], SNOW_MID)
+    p.line([(64, 86), (97, 86)], SNOW_HI)
+    p.rect(64, 123, 67, 128, '#f0f0e6'); p.rect(94, 123, 97, 128, '#f0f0e6')
+
+    # ---- Front door with scalloped window, porch light, and crisp "41"
+    p.rect(120, 88, 142, 132, '#f8f8f0')
+    p.rect(122, 90, 140, 132, '#ecece4')
+    # door window
+    p.rect(125, 92, 137, 108, '#363c4c')
+    p.hgrad(126, 93, 136, 107, ['#d8e6f4', '#b4c6dc', '#92a6c0'], dither=False)
+    for x in (127, 130, 133, 136):
+        p.rect(x - 1, 93, x + 1, 94, '#ffffff')
+    # X-panel on lower door
+    p.d.rectangle([125, 111, 137, 128], outline=rgba('#c6c6bc'))
+    p.line([(125, 111), (137, 128)], '#c8c8be'); p.line([(137, 111), (125, 128)], '#c8c8be')
+    p.rect(136, 114, 138, 116, '#d8b040')    # brass doorknob
+    p.line([(120, 88), (142, 88)], K)
+    # glowing porch lantern
+    p.rect(115, 87, 118, 92, '#22242c')
+    p.rect(116, 89, 117, 91, '#fff4a8')
+    # crisp house number "41" on white plaque
+    p.rect(108, 93, 118, 100, '#fafaf2')
+    for dx, glyph in ((0, ['#.#', '#.#', '###', '..#', '..#']), (5, ['.#.', '##.', '.#.', '.#.', '###'])):
+        for gy, row in enumerate(glyph):
+            for gx, ch in enumerate(row):
+                if ch == '#':
+                    p.px(110 + dx + gx, 94 + gy, '#141620')
+
+    # concrete steps & black wrought-iron railings
+    for i, (sx0, sx1, sy) in enumerate(((116, 146, 132), (114, 148, 135), (112, 150, 138))):
+        p.rect(sx0, sy, sx1, sy + 2, '#cccac2')
+        p.line([(sx0, sy), (sx1, sy)], '#e4e2da')
+        p.line([(sx0, sy + 2), (sx1, sy + 2)], '#8a8880')
+    p.rect(116, 132, 122, 132, SNOW_HI); p.rect(140, 132, 146, 132, SNOW_HI)
+    for rx in (111, 151):
+        p.line([(rx, 114), (rx, 138)], '#141620')
+        dx = 3 if rx < 130 else -3
+        p.line([(rx + dx, 116), (rx + dx, 138)], '#141620')
+        for ry in (120, 126, 132):
+            p.px(rx + (1 if rx < 130 else -1), ry, '#2a2e3c')
+    p.line([(111, 114), (120, 108)], '#141620'); p.line([(151, 114), (142, 108)], '#141620')
+
+    # ---- Right window with awning & warm glow
+    shutters(156, 211, 91, 120)
+    p.rect(164, 85, 209, 88, '#e8e8e0'); p.rect(164, 88, 209, 89, '#b4b2a6')
+    p.rect(164, 84, 209, 85, SNOW_HI)
+    p.rect(164, 91, 209, 120, '#f8f8f0')
+    p.hgrad(166, 93, 207, 118, ['#ffec94', '#ffd056', '#eda634'], dither=True)
+    p.rect(166, 93, 169, 118, '#e8d8b0'); p.rect(204, 93, 207, 118, '#e8d8b0')
+    for wx in (180, 194):
+        p.rect(wx, 93, wx + 1, 118, '#f8f8f0')
+    p.rect(166, 105, 207, 106, '#f8f8f0')
+    p.rect(163, 120, 210, 122, '#f8f8f0')
+
+    # ---- Snowy lawn & walkway
+    p.hgrad(0, 142, W - 1, 158, [SNOW_HI, SNOW_MID, SNOW_SH], dither=True)
+    # driveway over lawn on left
+    p.poly([(0, 120), (42, 120), (54, 158), (0, 160)], '#848a98')
+    p.poly([(0, 120), (42, 120), (44, 124), (0, 124)], '#646a78')
+    for sx, sy, sw in ((6, 128, 8), (24, 140, 10), (12, 152, 9)):
+        p.rect(sx, sy, sx + sw, sy + 1, SNOW_MID)
+    # brick/stone walkway
+    p.poly([(114, 141), (148, 141), (153, 159), (109, 159)], '#9a9ca8')
+    p.line([(114, 141), (109, 159)], '#6a6c78'); p.line([(148, 141), (153, 159)], '#6a6c78')
+    for wy in (146, 152):
+        p.line([(113, wy), (149, wy)], '#7c7e8a')
+    p.rect(116, 144, 124, 145, SNOW_HI); p.rect(138, 152, 146, 153, SNOW_HI)
+
+    # ---- Lush 16-bit dark burgundy Japanese maple (left lawn)
+    lobes = [(22, 114, 21, 16), (42, 105, 19, 15), (60, 114, 18, 14), (14, 127, 15, 12),
+             (36, 125, 23, 15), (58, 127, 17, 12), (28, 136, 17, 9), (50, 137, 17, 9)]
+    for cx, cy, rx, ry in lobes:
+        p.ell([cx - rx - 1, cy - ry - 1, cx + rx + 1, cy + ry + 1], '#240812')
+    for cx, cy, rx, ry in lobes:
+        p.ell([cx - rx, cy - ry, cx + rx, cy + ry], '#4c1024')
+    for cx, cy, rx, ry in ((22, 111, 16, 12), (42, 103, 14, 10), (58, 112, 13, 10), (36, 122, 17, 10), (54, 124, 12, 8)):
+        p.ell([cx - rx, cy - ry, cx + rx, cy + ry], '#6e1c36')
+    for cx, cy, rx, ry in ((20, 108, 10, 6), (40, 100, 9, 5), (56, 109, 8, 5), (34, 118, 10, 5)):
+        p.ell([cx - rx, cy - ry, cx + rx, cy + ry], '#922a4a')
+    for cx, cy, rx, ry in ((19, 106, 5, 3), (39, 98, 5, 2), (55, 107, 4, 2)):
+        p.ell([cx - rx, cy - ry, cx + rx, cy + ry], '#b23e60')
+    # dappled leaf texture
+    for lx, ly in ((14, 118), (28, 120), (46, 114), (64, 120), (36, 130), (52, 128), (22, 130), (60, 132), (32, 108), (48, 106)):
+        p.px(lx, ly, '#320816'); p.px(lx + 2, ly + 1, '#c04e70'); p.px(lx - 1, ly + 2, '#5a142a')
+    # snow caps on maple
+    for x0, x1, y in ((12, 26, 100), (33, 49, 91), (53, 66, 101)):
+        p.rect(x0, y, x1, y + 1, SNOW_MID); p.line([(x0 + 1, y), (x1 - 1, y)], SNOW_HI)
+    p.rect(32, 142, 42, 146, '#382218')
+
+    # planter + stone bunny
+    p.rect(155, 134, 162, 141, '#2654a2'); p.rect(154, 133, 163, 134, '#c47238')
+    p.ell([153, 127, 164, 135], '#266c2c'); p.ell([155, 128, 161, 132], '#3c9640')
+    p.rect(181, 134, 185, 141, '#c8c8c4'); p.rect(181, 131, 182, 134, '#dededa'); p.rect(184, 131, 185, 134, '#dededa')
+
+    # ---- Shaded green shrub (right)
+    p.poly([(212, 142), (210, 114), (215, 98), (221, 92), (228, 99), (234, 108), (236, 142)], '#142a16')
+    p.poly([(213, 141), (212, 114), (216, 100), (221, 94), (227, 100), (232, 109), (234, 141)], '#246628')
+    p.poly([(215, 139), (214, 114), (218, 102), (222, 97), (225, 105), (226, 139)], '#348836')
+    p.poly([(217, 130), (217, 110), (220, 101), (222, 101), (222, 130)], '#4ea84a')
+    for x, y in ((216, 110), (224, 114), (219, 122), (227, 126), (216, 132), (224, 134)):
+        p.line([(x, y), (x + 2, y - 2)], '#18441a')
+    p.rect(218, 93, 225, 95, SNOW_MID); p.line([(219, 93), (224, 93)], SNOW_HI)
+
+    p.save('judy_house.png')
 
 
-DAUGHTER_FIXED = [
-    #        ponytail flowing back/down to the left, light brown
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-    "...............kkkkkk...............",
-    ".............kkhHHHHhkk.............",
-    "............khHHlllHHhhk............",
-    "............khHHHHHHHhhk............",
-    "......kkkk..khHHHHHHHhhk............",
-    ".....khHHhkkkhhsssssshhk............",
-    "....khHHHhhk.khssssssshk............",
-    "....khHHhhk.kssssssssssk............",
-    ".....khHhk..ksesssssessk............",
-    "......khhk..kssssssssssk............",
-    ".......khk..krsssssssrsk............",
-    ".......kkk..kssssssssssk............",
-    ".............ksmmmmmmSk.............",
-    "..............kksssskk..............",
-    ".............kpppkSSkppk............",
-    ".............kpPppppppPk............",
-    ".............kpPppppppPk............",
-    ".............kpppppppppk............",
-    ".............kPpppppppPk............",
-    ".............kkkkkkkkkkk............",
-    "....................................",
-    "....................................",
-    "....................................",
-    "....................................",
-]
+# ================================================================ 2. JEFF'S TRUCK (16-bit dark gray)
+def make_truck():
+    W, H = 126, 56
+    p = Canvas16(W, H)
+    K = '#10121a'
+    # Metallic charcoal/gunmetal ramp
+    M_HI, M_LT, M_MID, M_DK, M_SH = '#8a94a6', '#667082', '#4c5464', '#343a46', '#222630'
+
+    # ---- Pickup bed (left)
+    p.hgrad(4, 21, 56, 44, [M_LT, M_MID, M_DK, M_SH], dither=True)
+    p.rect(4, 21, 56, 22, M_HI)                 # top bed rail specular
+    p.rect(5, 23, 55, 25, '#181a22')            # shadowed inner bed lip
+    p.rect(3, 19, 6, 44, M_MID); p.px(4, 20, M_HI)  # tailgate cap
+    for rx in range(12, 52, 9):
+        p.line([(rx, 28), (rx, 41)], M_SH)
+        p.line([(rx + 1, 28), (rx + 1, 41)], M_LT)
+    p.rect(4, 34, 56, 35, M_HI)                 # metallic body crease!
+    p.rect(38, 30, 46, 32, '#c8d0dc')           # chrome tie-down/handle
+    p.rect(3, 27, 5, 34, '#c82a30')             # rear taillight
+    p.px(4, 28, '#ff7070')
+
+    # ---- Cab
+    p.poly([(56, 44), (56, 10), (62, 5), (88, 5), (96, 20), (100, 21), (100, 44)], M_MID)
+    p.hgrad(57, 21, 99, 44, [M_LT, M_MID, M_DK, M_SH], dither=True)
+    p.rect(58, 34, 98, 35, M_HI)                # body line crease
+    p.rect(61, 4, 88, 6, '#eef4ff')             # snow on cab roof
+    p.line([(61, 4), (88, 4)], '#ffffff')
+    # side windows with 16-bit glass glare + cracked windshield edge
+    p.poly([(60, 9), (86, 9), (92, 19), (60, 19)], '#7ab4dc')
+    p.poly([(61, 10), (70, 10), (65, 18), (61, 18)], '#c2e6ff')
+    p.poly([(76, 10), (82, 10), (78, 18), (74, 18)], '#a8d8f8')
+    # windshield crack lines on front glass
+    p.line([(87, 11), (90, 15), (86, 18)], '#eef8ff')
+    p.line([(90, 15), (92, 17)], '#dceeff')
+    p.rect(73, 9, 75, 19, '#1a1e28')            # B-pillar
+    p.line([(80, 21), (80, 43)], M_SH)          # door seam
+    p.rect(82, 24, 88, 26, '#d0d8e4')           # chrome door handle
+    p.rect(94, 16, 99, 20, '#222630'); p.px(95, 17, '#707a8c')  # side mirror
+
+    # ---- Severely smashed & buckled front hood
+    p.poly([(99, 21), (105, 16), (110, 8), (114, 15), (118, 12), (122, 20), (122, 27), (99, 27)], M_MID)
+    p.poly([(100, 21), (105, 16), (110, 8), (111, 20), (100, 22)], M_LT)
+    p.line([(110, 9), (109, 20)], M_HI)
+    p.line([(111, 10), (114, 23)], M_SH)
+    p.line([(118, 13), (120, 23)], M_HI)
+    p.line([(101, 24), (108, 21), (112, 25), (120, 22)], '#14161e')  # deep buckle crease
+    # crumpled front fender & caved grille
+    p.hgrad(99, 27, 117, 39, [M_MID, M_DK, M_SH], dither=False)
+    p.poly([(117, 20), (124, 23), (121, 29), (124, 34), (119, 39), (115, 36), (118, 29), (115, 24)], '#2a2e38')
+    p.line([(119, 23), (122, 27), (119, 33)], '#6c7484')
+    # cracked hanging headlight
+    p.rect(114, 26, 120, 31, '#98a6b4')
+    p.rect(115, 27, 118, 29, '#e8f4ff')
+    p.line([(115, 27), (119, 30)], '#2a303c')
+    # bent chrome bumper + dangling under-guard
+    p.poly([(108, 39), (120, 38), (125, 41), (124, 44), (118, 42), (112, 44), (108, 42)], '#aeb8c6')
+    p.line([(108, 39), (120, 38), (125, 41)], '#eef4ff')
+    p.poly([(119, 43), (123, 44), (122, 50), (119, 49)], '#58606e')
+
+    # rocker panel + wheel wells
+    p.rect(4, 43, 108, 45, '#181a22')
+    for cx in (22, 94):
+        p.ell([cx - 10, 34, cx + 10, 50], '#12141c')
+        p.shaded_wheel(cx, 44, r=9)
+
+    p.outline(K)
+    p.save('jeff_truck.png')
 
 
-def make_daughter_fixed():
-    base = from_ascii(DAUGHTER_FIXED, DAUGHTER_PAL)
-    # smile: small upturned mouth
+# ================================================================ 3. JEFF'S DAUGHTER (16-bit)
+def make_daughter():
+    W, H = 36, 36
     frames = []
-    for i in range(2):
-        f = base.copy()
-        arm, x, y = (DAUGHTER_ARM_UP, 7, 19) if i == 0 else (DAUGHTER_ARM_OUT, 4, 25)
-        for ay, row in enumerate(arm):
-            for ax, ch in enumerate(row):
-                if ch != '.':
-                    f.putpixel((x + ax, y + ay), rgb(DAUGHTER_PAL[ch]))
-        frames.append(f)
-    sheet_of(frames, 'jeff_daughter.png', 36, 37)
+    for f in range(2):
+        p = Canvas16(W, H)
+        # Soft flowing light-brown ponytail to the left/back
+        py = 1 if f else 0
+        p.ell([6, 13 + py, 14, 19 + py], '#966436')
+        p.ell([4, 16 + py, 11, 22 + py], '#b47e48')
+        p.ell([5, 15 + py, 10, 19 + py], '#d29e62')
+        p.rect(12, 13, 14, 15, '#ff6898')       # pink hair tie!
+        # head hair crown
+        p.ell([13, 9, 25, 19], '#966436')
+        p.ell([14, 9, 24, 15], '#c28c52')
+        p.line([(16, 10), (22, 10)], '#e2b478')
+        # clean 2-eye smiling face (NO nose pixel between eyes!)
+        draw_face_16(p, 14, 13, 10, 9, skin=('#fce0c2', '#f2c49c', '#d29a72'),
+                     eye='#1c2c44', smile=True, cheek='#f28c98', facing='front')
+        # neck + pink sleeveless top with shading folds
+        p.rect(18, 22, 20, 24, '#e0ac84')
+        p.hgrad(13, 24, 25, 34, ['#f8a8c8', '#ec86b0', '#d06694'], dither=False)
+        p.line([(15, 24), (15, 33)], '#ffc4dc')  # strap highlight
+        p.line([(23, 24), (23, 33)], '#c05684')  # right fold
+        # waving arm (left side, clearly connected to shoulder)
+        if f == 0:
+            p.line([(13, 26), (9, 22), (8, 17)], '#f2c49c', 3)
+            p.ell([6, 15, 10, 19], '#fce0c2')    # raised hand
+        else:
+            p.line([(13, 26), (8, 24), (5, 20)], '#f2c49c', 3)
+            p.ell([3, 18, 7, 22], '#fce0c2')     # waved outward
+        p.outline('#241614')
+        frames.append(p.im)
+    save_sheet(frames, 'jeff_daughter.png')
 
 
-# ---------------------------------------------------------------- Jeremy pulling
-# 44 x 46, 3 frames, facing right, leaning forward into a tow rope over his shoulder.
-# Jeremy: bald head, full dark beard, sturdy build, dark jacket, jeans.
-JEREMY_PAL = {
-    'k': '#14100e', 's': '#e2a27c', 'S': '#b8785a', 'b': '#3a2418', 'B': '#52331f',
-    'j': '#23262e', 'J': '#343844', 'p': '#2e4468', 'P': '#223354', 'o': '#6a4a2a',
-    'r': '#8a5a30', 'e': '#201008',
-}
-JEREMY_HEAD = [
-    "............................................",
-    "............................................",
-    "............................................",
-    "...................kkkkk....................",
-    ".................kkssssskk..................",
-    "................ksssssssssk.................",
-    "................kSssssssssk.................",
-    "................ksssesssesk.................",
-    "................kbsssssssbk.................",
-    "................kbbbssssbbk.................",
-    "................kbbbbbbbbbk.................",
-    "................kBbbbbbbbBk.................",
-    ".................kbbbbbbbk..................",
-    "..................kkbbbkk...................",
-]
+# ================================================================ 4. JEFF ON ROLLERBLADES (16-bit)
+def make_blade():
+    W, H = 44, 48
+    frames = []
+    # 0 = stride A, 1 = stride B, 2 = airborne jump (knees tucked!)
+    for f in range(3):
+        p = Canvas16(W, H)
+        bob = 0 if f != 1 else 1
+        hy = 4 + bob - (2 if f == 2 else 0)
+        hx = 16
+
+        # ---- Backwards camo baseball cap (brim sticking out to the LEFT!)
+        p.rect(6, hy + 4, hx + 2, hy + 7, '#343c24')   # backwards brim
+        p.line([(7, hy + 4), (hx + 1, hy + 4)], '#5c6840')
+        p.ell([hx - 1, hy, hx + 12, hy + 8], '#465230')
+        # camo patches
+        for cx, cy, col in ((hx + 1, hy + 2, '#6a7848'), (hx + 5, hy + 1, '#2c341e'),
+                            (hx + 8, hy + 3, '#726042'), (hx + 3, hy + 4, '#2c341e'), (hx + 7, hy + 1, '#6a7848')):
+            p.rect(cx, cy, cx + 2, cy + 1, col)
+        # cap strap on front/side
+        p.rect(hx + 2, hy + 5, hx + 9, hy + 6, '#262e1a')
+
+        # ---- Face & full brown beard (matches images/Jeff.png)
+        draw_face_16(p, hx, hy + 6, 11, 9, skin=('#ecc096', '#dca072', '#b87a52'),
+                     eye='#1c120c', smile=False, cheek=None, facing='right')
+        # full trimmed brown beard + mustache
+        p.poly([(hx, hy + 10), (hx + 3, hy + 13), (hx + 11, hy + 13), (hx + 11, hy + 16), (hx + 2, hy + 16), (hx, hy + 13)], '#4a3222')
+        p.line([(hx + 2, hy + 15), (hx + 10, hy + 15)], '#342014')
+        p.line([(hx + 4, hy + 13), (hx + 9, hy + 13)], '#644630')
+        p.px(hx + 8, hy + 14, '#c47a66')         # mouth peek
+
+        # ---- Black t-shirt + gold chain
+        ty = hy + 16
+        p.poly([(hx - 3, ty), (hx + 12, ty), (hx + 11, ty + 12), (hx - 3, ty + 12)], '#22242c')
+        p.poly([(hx - 2, ty + 1), (hx + 8, ty + 1), (hx + 7, ty + 10), (hx - 2, ty + 10)], '#343844')
+        p.line([(hx, ty + 3), (hx + 2, ty + 9)], '#464c5c')   # shirt fold highlight
+        # gold chain necklace
+        p.line([(hx + 2, ty + 1), (hx + 5, ty + 4), (hx + 9, ty + 1)], '#f4cc44')
+        p.px(hx + 5, ty + 5, '#fff098')
+
+        # ---- Swinging arms (no gloves!)
+        if f == 0:
+            p.line([(hx - 2, ty + 3), (hx - 7, ty + 7), (hx - 5, ty + 11)], '#343844', 3)
+            p.ell([hx - 7, ty + 10, hx - 3, ty + 13], '#dca072')
+            p.line([(hx + 10, ty + 3), (hx + 16, ty + 6), (hx + 19, ty + 3)], '#dca072', 3)
+            p.rect(hx + 9, ty + 1, hx + 14, ty + 5, '#282c36')   # sleeve
+        elif f == 1:
+            p.line([(hx - 2, ty + 3), (hx - 5, ty + 8), (hx - 1, ty + 10)], '#dca072', 3)
+            p.rect(hx - 4, ty + 1, hx, ty + 5, '#282c36')
+            p.line([(hx + 10, ty + 3), (hx + 14, ty + 8), (hx + 17, ty + 6)], '#dca072', 3)
+            p.rect(hx + 9, ty + 1, hx + 13, ty + 5, '#282c36')
+        else:  # jump: arms out for balance!
+            p.line([(hx - 2, ty + 2), (hx - 9, ty - 1), (hx - 12, ty - 3)], '#dca072', 3)
+            p.rect(hx - 5, ty, hx - 1, ty + 4, '#282c36')
+            p.line([(hx + 10, ty + 2), (hx + 17, ty - 1), (hx + 21, ty - 3)], '#dca072', 3)
+            p.rect(hx + 9, ty, hx + 14, ty + 4, '#282c36')
+
+        # ---- Baggy blue jeans + inline skates
+        ly = ty + 12
+        def draw_skate(sx, sy):
+            p.rect(sx - 3, sy, sx + 7, sy + 3, '#242834')       # boot
+            p.rect(sx - 2, sy, sx + 5, sy + 1, '#4c5468')       # boot highlight
+            p.rect(sx - 2, sy + 3, sx + 7, sy + 4, '#8c96a8')   # aluminum frame
+            for wx in (sx - 1, sx + 2, sx + 5):
+                p.rect(wx, sy + 4, wx + 1, sy + 5, '#ff9a2a')   # inline wheels
+
+        if f == 0:
+            # back leg pushing left, front leg striding right
+            p.poly([(hx - 3, ly), (hx + 4, ly), (hx - 2, ly + 10), (hx - 8, ly + 10)], '#2a4680')
+            p.poly([(hx + 2, ly), (hx + 11, ly), (hx + 14, ly + 10), (hx + 7, ly + 10)], '#3c62ae')
+            p.line([(hx + 5, ly + 2), (hx + 9, ly + 9)], '#5a84d4')  # jean fold highlight
+            p.line([(hx - 4, ly + 2), (hx - 6, ly + 8)], '#1e3462')
+            draw_skate(hx - 7, ly + 10)
+            draw_skate(hx + 9, ly + 10)
+        elif f == 1:
+            p.poly([(hx - 2, ly), (hx + 5, ly), (hx + 2, ly + 10), (hx - 4, ly + 10)], '#2a4680')
+            p.poly([(hx + 3, ly), (hx + 11, ly), (hx + 10, ly + 10), (hx + 4, ly + 10)], '#3c62ae')
+            p.line([(hx + 6, ly + 2), (hx + 7, ly + 9)], '#5a84d4')
+            draw_skate(hx - 3, ly + 10)
+            draw_skate(hx + 6, ly + 10)
+        else:  # airborne jump: knees tucked up!
+            p.poly([(hx - 3, ly), (hx + 5, ly), (hx, ly + 6), (hx - 6, ly + 6)], '#2a4680')
+            p.poly([(hx + 3, ly), (hx + 11, ly), (hx + 15, ly + 6), (hx + 8, ly + 6)], '#3c62ae')
+            p.line([(hx + 6, ly + 1), (hx + 11, ly + 5)], '#5a84d4')
+            draw_skate(hx - 5, ly + 6)
+            draw_skate(hx + 10, ly + 6)
+
+        p.outline('#14101c')
+        frames.append(p.im)
+    save_sheet(frames, 'jeff_blade.png')
 
 
-def jeremy_frame(lean, legs, arms):
-    im = Image.new('RGBA', (44, 46), (0, 0, 0, 0))
-    head = from_ascii(JEREMY_HEAD, JEREMY_PAL)
-    im.alpha_composite(head, (lean, 0))
-    d = ImageDraw.Draw(im)
-    P = lambda col: rgb(JEREMY_PAL[col])
-    # torso leaning forward: shoulders ahead of hips
-    sx = 20 + lean
-    d.polygon([(sx - 8, 15), (sx + 8, 15), (sx + 6 - lean, 31), (sx - 9 - lean, 31)], fill=P('j'), outline=P('k'))
-    d.line([(sx - 5, 17), (sx - 6 - lean // 2, 29)], fill=P('J'))
-    # rope over the shoulder, running back to the left and down
-    d.line([(sx + 2, 15), (sx - 4, 22), (2, 30)], fill=P('r'), width=2)
-    for (x, y) in arms:
-        d.rectangle([x, y, x + 3, y + 3], fill=P('s'), outline=P('k'))
-    for (x0, y0, x1, y1) in legs:
-        d.polygon([(x0, y0), (x1, y0), (x1 + 1, y1), (x0 - 1, y1)], fill=P('p'), outline=P('k'))
-        d.rectangle([x0 - 2, y1, x1 + 2, y1 + 2], fill=P('k'))
-    return im
-
-
+# ================================================================ 5. JEREMY PULLING (16-bit)
 def make_jeremy():
-    frames = [
-        jeremy_frame(3, [(12, 31, 18, 42), (24, 31, 30, 40)], [(27, 22), (12, 26)]),
-        jeremy_frame(4, [(15, 31, 21, 41), (22, 31, 27, 42)], [(28, 23), (13, 25)]),
-        jeremy_frame(3, [(10, 31, 16, 41), (25, 31, 32, 42)], [(27, 22), (11, 27)]),
+    W, H = 48, 52
+    frames = []
+    # 3 heavy-straining walk frames leaning hard forward
+    poses = [
+        (4, (13, 46, 28, 44), (30, 26)),
+        (5, (18, 45, 24, 46), (31, 27)),
+        (3, (10, 45, 31, 46), (29, 25)),
     ]
-    sheet_of(frames, 'jeremy_pull.png', 44, 46)
+    for lean, (lx1, ly1, lx2, ly2), (hx_arm, hy_arm) in poses:
+        p = Canvas16(W, H)
+        hx = 18 + lean
+        hy = 4 + (1 if lean == 5 else 0)
+        # baldish head + full dark brown beard + sunglasses/eyes (from images/Jeremy.png)
+        draw_face_16(p, hx, hy, 12, 11, skin=('#f4c2a2', '#e0a27e', '#b87a58'),
+                     eye='#1c1410', smile=False, cheek='#d88278', facing='right')
+        # shiny bald crown highlight
+        p.line([(hx + 3, hy + 1), (hx + 8, hy + 1)], '#ffe0c8')
+        # side stubble / hair
+        p.rect(hx, hy + 3, hx + 2, hy + 7, '#583e2c')
+        # thick dark beard
+        p.poly([(hx, hy + 6), (hx + 4, hy + 9), (hx + 12, hy + 8), (hx + 12, hy + 12), (hx + 3, hy + 13), (hx, hy + 10)], '#3a2418')
+        p.line([(hx + 3, hy + 11), (hx + 10, hy + 11)], '#563826')
+        # sturdy winter jacket leaning forward
+        sx = hx + 2
+        p.poly([(sx - 9, hy + 12), (sx + 9, hy + 12), (sx + 5 - lean, hy + 29), (sx - 11 - lean, hy + 29)], '#242834')
+        p.poly([(sx - 7, hy + 13), (sx + 6, hy + 13), (sx + 2 - lean, hy + 27), (sx - 8 - lean, hy + 27)], '#343a4c')
+        p.line([(sx - 2, hy + 14), (sx - 4 - lean // 2, hy + 26)], '#485066')
+        # taut tow rope across shoulder & hands gripping it
+        p.line([(sx + 4, hy + 13), (sx - 3, hy + 22), (1, hy + 31)], '#b48044', 3)
+        p.line([(sx + 4, hy + 12), (sx - 3, hy + 21), (1, hy + 30)], '#dcb06c', 1)
+        # gripping hands
+        p.ell([hx_arm - 2, hy_arm - 2, hx_arm + 3, hy_arm + 2], '#e0a27e')
+        p.ell([hx_arm - 15, hy_arm + 1, hx_arm - 10, hy_arm + 5], '#e0a27e')
+        # heavy shaded jeans + winter boots
+        p.poly([(sx - 9 - lean, hy + 29), (sx - 2 - lean, hy + 29), (lx1 + 3, ly1), (lx1 - 3, ly1)], '#263a62')
+        p.poly([(sx - 2 - lean, hy + 29), (sx + 5 - lean, hy + 29), (lx2 + 3, ly2), (lx2 - 3, ly2)], '#36548a')
+        p.line([(sx + 1 - lean, hy + 31), (lx2, ly2 - 2)], '#5276b8')
+        # boots
+        for bx, by in ((lx1, ly1), (lx2, ly2)):
+            p.rect(bx - 4, by, bx + 5, by + 3, '#4c3220')
+            p.rect(bx - 3, by, bx + 3, by + 1, '#745034')
+            p.line([(bx - 4, by + 3), (bx + 5, by + 3)], '#181414')
+        p.outline('#14101c')
+        frames.append(p.im)
+    save_sheet(frames, 'jeremy_pull.png')
 
 
-# ---------------------------------------------------------------- plow truck with 3 girls
-# 124 x 52, 2 frames (girls waving), facing right. Tow hook at the left (x 0).
-def draw_girl(p, x, y, skin, skin_sh, hair, hair_hi, top, wave):
-    K = '#1a1010'
-    # hair + head (8 wide)
-    p.rect(x, y, x + 7, y + 3, hair)
-    p.rect(x + 1, y, x + 5, y, hair_hi)
-    p.rect(x, y + 3, x + 1, y + 8, hair)
-    p.rect(x + 6, y + 3, x + 7, y + 8, hair)
-    p.rect(x + 2, y + 3, x + 5, y + 7, skin)
-    p.px(x + 3, y + 4, K); p.px(x + 5, y + 4, K)
-    p.px(x + 4, y + 6, '#c8323c')
-    p.rect(x + 2, y + 7, x + 5, y + 7, skin_sh)
-    p.line([(x, y), (x, y + 8)], K); p.line([(x + 7, y), (x + 7, y + 8)], K)
-    # body
-    p.rect(x, y + 9, x + 7, y + 17, top)
-    p.line([(x, y + 9), (x, y + 17)], K); p.line([(x + 7, y + 9), (x + 7, y + 17)], K)
-    p.line([(x, y + 17), (x + 7, y + 17)], K)
+# ================================================================ 6. JEREMY'S PLOW TRUCK (16-bit)
+def draw_girl_16(p, x, y, skin, hair, top, wave):
+    # hair back
+    p.ell([x - 1, y, x + 10, y + 11], hair[0])
+    p.ell([x, y, x + 9, y + 6], hair[1])
+    p.line([(x + 2, y + 1), (x + 7, y + 1)], hair[2])
+    draw_face_16(p, x + 1, y + 3, 7, 7, skin=skin, eye='#1a1414', smile=True, cheek='#e88088', facing='front')
+    # jacket / sweater
+    p.hgrad(x, y + 11, x + 9, y + 20, top, dither=False)
     if wave:
-        p.rect(x + 8, y + 3, x + 9, y + 9, skin); p.px(x + 8, y + 2, skin)
-        p.line([(x + 10, y + 3), (x + 10, y + 8)], K)
+        p.line([(x + 10, y + 12), (x + 12, y + 6)], skin[1], 2)
+        p.px(x + 12, y + 5, skin[0])
     else:
-        p.rect(x + 8, y + 9, x + 9, y + 11, skin)
+        p.line([(x + 10, y + 13), (x + 11, y + 16)], skin[1], 2)
 
 
 def make_plow_truck():
-    W, H = 124, 52
+    W, H = 142, 60
     frames = []
     for f in range(2):
-        p = Pen(W, H)
-        K = '#0c0c12'
-        RED, RED_DK, RED_LT = '#a8202a', '#70141c', '#cc3a3a'
-        # tow hook / hitch at the back
-        p.rect(0, 32, 5, 34, '#8a8e98')
-        # girls in the bed (drawn first so the bed side covers their lower bodies)
-        gy = 8
-        draw_girl(p, 10, gy + (1 if f else 0), '#c68a5a', '#a06a40', '#1c1410', '#3a2a20', '#f0c030', f == 0)
-        draw_girl(p, 22, gy, '#c68a5a', '#a06a40', '#1c1410', '#3a2a20', '#3aa0d8', f == 1)
-        draw_girl(p, 34, gy + (1 if f else 0), '#f6d3ae', '#dba982', '#8a5a30', '#b08050', '#e0508a', True)
-        # bed
-        p.rect(4, 24, 50, 42, RED)
-        p.rect(4, 24, 50, 25, RED_LT)
-        p.rect(5, 34, 49, 41, RED_DK)
-        for x in range(10, 48, 8):
-            p.line([(x, 27), (x, 40)], '#5a0e14')
-        p.line([(4, 24), (50, 24)], K); p.line([(4, 24), (4, 42)], K)
+        p = Canvas16(W, H)
+        R_HI, R_LT, R_MID, R_DK, R_SH = '#f05a5a', '#d0343a', '#a82028', '#78141c', '#4c0c12'
+        # 3 girls in the truck bed (2 light-tan/Indian-complexion with dark hair, 1 light-skinned)
+        gy = 9
+        draw_girl_16(p, 11, gy + (1 if f else 0), ('#d89c6c', '#c28454', '#98603a'),
+                     ('#1a1414', '#2e221c', '#4c3a30'), ['#f8d448', '#dcac24', '#b48214'], f == 0)
+        draw_girl_16(p, 25, gy, ('#d89c6c', '#c28454', '#98603a'),
+                     ('#1a1414', '#2e221c', '#4c3a30'), ['#4cc0f0', '#2e92c8', '#1e6896'], f == 1)
+        draw_girl_16(p, 39, gy + (1 if f else 0), ('#fce0c2', '#f0c29a', '#cc9670'),
+                     ('#7a4e2a', '#a47042', '#c89460'), ['#f46ca0', '#d0467a', '#a02c58'], True)
+        # tow hitch on rear
+        p.rect(1, 38, 6, 41, '#8c94a4'); p.px(2, 38, '#dce4f0')
+        # truck bed
+        p.hgrad(5, 27, 58, 49, [R_LT, R_MID, R_DK, R_SH], dither=True)
+        p.rect(5, 27, 58, 28, R_HI)
+        p.rect(5, 39, 58, 40, R_HI)
+        for rx in range(13, 55, 9):
+            p.line([(rx, 31), (rx, 46)], R_SH); p.line([(rx + 1, 31), (rx + 1, 46)], R_LT)
         # cab
-        p.poly([(50, 42), (50, 12), (54, 7), (76, 7), (83, 21), (86, 22), (86, 42)], RED)
-        p.line([(50, 12), (54, 7), (76, 7), (83, 21)], K)
-        p.rect(51, 8, 75, 9, '#eef3fc')
-        p.poly([(54, 11), (74, 11), (79, 20), (54, 20)], '#9fd0ee')
-        p.rect(65, 11, 66, 20, K)
-        p.rect(52, 21, 80, 22, RED_LT)
-        p.rect(72, 25, 76, 26, '#e0e0e0')
-        p.line([(70, 22), (70, 41)], RED_DK)
-        # hood with steam vent
-        p.rect(86, 22, 104, 36, RED)
-        p.line([(86, 22), (104, 22)], RED_LT)
-        p.rect(86, 32, 104, 36, RED_DK)
-        p.line([(104, 22), (104, 36)], K)
-        p.rect(90, 21, 94, 22, '#202028')
-        # grille + headlight
-        p.rect(100, 25, 104, 34, '#2a2a32')
-        for y in (27, 30, 33):
-            p.line([(100, y), (104, y)], '#8a8e98')
-        # snow plow blade: big yellow/steel blade angled at the front
-        p.poly([(100, 24), (106, 26), (120, 30), (122, 44), (104, 46), (100, 40)], '#f0c020')
-        p.poly([(104, 30), (118, 33), (119, 40), (105, 42)], '#ffd84a')
-        p.poly([(104, 42), (121, 41), (122, 44), (104, 46)], '#b8bcc4')   # steel cutting edge
-        p.line([(100, 24), (106, 26), (120, 30), (122, 44), (104, 46), (100, 40), (100, 24)], K)
-        p.line([(110, 28), (111, 43)], '#c89a10')
-        p.rect(98, 34, 102, 37, '#4a4f5a')   # plow mount
-        # rocker
-        p.rect(4, 41, 100, 43, '#4a0c10')
-        for cx in (20, 84):
-            p.ell([cx - 7, 35, cx + 7, 49], K)
-            p.ell([cx - 6, 36, cx + 6, 48], '#1c1c22')
-            p.ell([cx - 3, 39, cx + 3, 45], '#b8bcc4')
-            p.ell([cx - 1, 41, cx + 1, 43], '#5a5e66')
+        p.poly([(58, 49), (58, 13), (64, 7), (90, 7), (98, 23), (102, 24), (102, 49)], R_MID)
+        p.hgrad(59, 24, 101, 49, [R_LT, R_MID, R_DK, R_SH], dither=True)
+        p.rect(60, 39, 100, 40, R_HI)
+        p.rect(63, 6, 90, 8, '#eef4ff')
+        p.poly([(62, 11), (88, 11), (94, 22), (62, 22)], '#7ab4dc')
+        p.poly([(63, 12), (72, 12), (67, 21), (63, 21)], '#c4e8ff')
+        p.rect(75, 11, 77, 22, '#1a1e28')
+        p.line([(82, 24), (82, 48)], R_SH)
+        p.rect(84, 28, 90, 30, '#dce4f0')
+        # hood + chrome grille + headlight
+        p.hgrad(102, 24, 120, 42, [R_LT, R_MID, R_DK], dither=True)
+        p.line([(102, 24), (120, 24)], R_HI)
+        p.rect(105, 22, 111, 24, '#242834')    # steam vent
+        p.rect(116, 26, 120, 40, '#aeb8c6')    # chrome grille
+        for gy2 in (28, 32, 36):
+            p.line([(116, gy2), (120, gy2)], '#4a5260')
+        p.rect(114, 27, 118, 31, '#fff6b0')    # warm headlight
+        # 16-bit heavy yellow/steel snow-plow blade!
+        p.poly([(114, 27), (122, 29), (138, 34), (140, 50), (120, 53), (114, 46)], '#e8b61e')
+        p.poly([(118, 31), (135, 36), (136, 44), (120, 47)], '#ffda48')
+        p.line([(120, 30), (137, 35)], '#fff4a0')     # specular top edge
+        p.line([(127, 32), (128, 49)], '#b88610')     # rib
+        p.poly([(120, 48), (139, 46), (140, 50), (120, 53)], '#bcc4d2')  # steel scraper blade
+        p.line([(120, 52), (140, 50)], '#eef4ff')
+        p.rect(110, 39, 117, 43, '#3c424e')           # hydraulic mount
+        p.rect(5, 48, 114, 50, '#2c080c')
+        for cx in (22, 94):
+            p.ell([cx - 10, 39, cx + 10, 55], '#12141c')
+            p.shaded_wheel(cx, 49, r=9)
+        p.outline('#14101c')
         frames.append(p.im)
-    sheet_of(frames, 'jeremy_plow_truck.png', W, H)
+    save_sheet(frames, 'jeremy_plow_truck.png')
 
 
-# ---------------------------------------------------------------- Eric on a mountain bike
-# 54 x 44, 2 pedal frames, facing right. Eric: black cap, graying beard, light gray jacket.
+# ================================================================ 7. ERIC ON MOUNTAIN BIKE (16-bit)
 def make_eric_bike():
+    W, H = 64, 50
     frames = []
     for f in range(2):
-        p = Pen(54, 44)
-        K = '#101018'
-        # wheels
-        for cx in (10, 43):
-            p.ell([cx - 9, 25, cx + 9, 43], K)
-            p.ell([cx - 8, 26, cx + 8, 42], '#3a3a44')
-            p.ell([cx - 6, 28, cx + 6, 40], '#0c0c12')
-            p.ell([cx - 2, 32, cx + 2, 36], '#b8bcc4')
-            p.line([(cx - 6, 34), (cx + 6, 34)], '#6a6a76'); p.line([(cx, 28), (cx, 40)], '#6a6a76')
-        # frame (green mountain bike)
-        FR = '#2f9a4a'
-        p.line([(10, 34), (24, 34)], FR, 2)
-        p.line([(24, 34), (20, 22)], FR, 2)
-        p.line([(20, 22), (36, 21)], FR, 2)
-        p.line([(24, 34), (36, 21)], FR, 2)
-        p.line([(36, 21), (43, 34)], FR, 2)
-        p.line([(20, 22), (18, 18)], K, 2)          # seat post
-        p.rect(14, 17, 22, 18, '#1a1a22')           # saddle
-        p.line([(36, 21), (38, 16)], '#8a8e98', 2)  # stem
-        p.line([(36, 15), (41, 16)], '#1a1a22', 2)  # handlebar
-        p.rect(40, 17, 42, 19, '#fff4b8')           # headlight
-        # crank / pedals
+        p = Canvas16(W, H)
+        # Spoked mountain bike wheels (16-bit knobby tires!)
+        for cx in (12, 51):
+            p.ell([cx - 10, 29, cx + 10, 49], '#161820')
+            p.ell([cx - 9, 30, cx + 9, 48], '#2e3440')
+            p.ell([cx - 7, 32, cx + 7, 46], '#00000000')  # clear interior? Use alpha!
+            # draw spokes directly
+            for ang_i in range(4):
+                ang = ang_i * math.pi / 4 + (0.4 if f else 0.0)
+                dx, dy = int(round(math.cos(ang) * 7)), int(round(math.sin(ang) * 7))
+                p.line([(cx - dx, 39 - dy), (cx + dx, 39 + dy)], '#9aa4b4')
+            p.ell([cx - 2, 37, cx + 2, 41], '#dce4f0')
+            p.px(cx, 39, '#4a5260')
+            # outer knobby tire ring
+            p.d.ellipse([cx - 10, 29, cx + 10, 49], outline=rgba('#161820'), width=2)
+            p.d.ellipse([cx - 8, 31, cx + 8, 47], outline=rgba('#505868'), width=1)
+        # Metallic emerald mountain bike frame
+        p.line([(12, 39), (28, 39)], '#207838', 3); p.line([(12, 38), (28, 38)], '#4cd06a', 1)
+        p.line([(28, 39), (23, 24)], '#248c40', 3); p.line([(28, 39), (42, 23)], '#2ca84c', 3)
+        p.line([(23, 24), (42, 23)], '#4cd06a', 2)
+        p.line([(42, 23), (51, 39)], '#289844', 3); p.line([(43, 24), (51, 38)], '#6ae484', 1)
+        p.line([(23, 24), (21, 19)], '#4a5260', 2)     # seat post
+        p.rect(16, 18, 25, 20, '#1e222c')              # saddle
+        p.line([(42, 23), (45, 17)], '#aeb8c6', 2)     # stem
+        p.line([(42, 16), (48, 17)], '#1e222c', 2)     # handlebar
+        # bright chrome headlight
+        p.rect(46, 18, 50, 21, '#68707e')
+        p.rect(49, 18, 51, 21, '#fff8c0')
+        # Pedaling legs (jeans + sneakers)
         if f == 0:
-            p.line([(24, 34), (27, 38)], '#c0c0c8'); p.line([(24, 34), (21, 30)], '#c0c0c8')
+            p.line([(25, 26), (32, 33), (31, 42)], '#2e4a7c', 4)
+            p.line([(25, 26), (20, 32), (24, 35)], '#1f345a', 4)
+            p.rect(29, 41, 34, 43, '#262a34'); p.px(33, 42, '#eef4ff')
         else:
-            p.line([(24, 34), (28, 31)], '#c0c0c8'); p.line([(24, 34), (20, 37)], '#c0c0c8')
-        # Eric: leaning forward
-        # legs
-        if f == 0:
-            p.line([(22, 24), (27, 30)], '#2a3a5a', 3); p.line([(27, 30), (27, 37)], '#2a3a5a', 3)
-            p.line([(22, 24), (18, 30)], '#22304a', 3); p.line([(18, 30), (21, 31)], '#22304a', 3)
-        else:
-            p.line([(22, 24), (26, 28)], '#2a3a5a', 3); p.line([(26, 28), (28, 31)], '#2a3a5a', 3)
-            p.line([(22, 24), (19, 31)], '#22304a', 3); p.line([(19, 31), (20, 37)], '#22304a', 3)
-        p.rect(26, 37, 29, 38, '#1a1a22') if f == 0 else p.rect(27, 31, 30, 32, '#1a1a22')
-        # torso: light gray jacket with black shoulders
-        p.poly([(17, 24), (22, 12), (30, 11), (32, 16), (27, 25)], '#d8d8dc')
-        p.poly([(22, 12), (30, 11), (31, 14), (23, 15)], '#1c1c22')
-        p.line([(17, 24), (22, 12)], K); p.line([(27, 25), (32, 16)], K)
-        p.line([(25, 14), (23, 24)], '#1c1c22')     # zipper
-        # arm to handlebar
-        p.line([(29, 15), (37, 16)], '#d8d8dc', 3)
-        p.rect(37, 15, 39, 17, '#e0a888')
-        # head: black cap, graying beard
-        p.rect(24, 4, 33, 7, '#1c1c22')             # cap crown
-        p.rect(31, 7, 37, 8, '#1c1c22')             # brim forward
-        p.rect(24, 8, 32, 10, '#d8a480')
-        p.px(31, 9, '#201008')
-        p.rect(25, 10, 33, 13, '#b8b4ac')           # gray beard
-        p.rect(31, 11, 34, 12, '#b8b4ac')
-        p.line([(24, 4), (33, 4)], K)
+            p.line([(25, 26), (30, 30), (33, 35)], '#2e4a7c', 4)
+            p.line([(25, 26), (21, 34), (23, 42)], '#1f345a', 4)
+            p.rect(31, 34, 36, 36, '#262a34'); p.px(35, 35, '#eef4ff')
+        # Eric's light gray fleece jacket with black shoulders (from images/Eric.png!)
+        p.poly([(19, 26), (25, 13), (35, 12), (37, 18), (31, 27)], '#d4d8e0')
+        p.poly([(25, 13), (35, 12), (36, 16), (26, 17)], '#222630')   # black shoulder yoke
+        p.line([(29, 15), (26, 26)], '#1a1e28')                       # zipper
+        p.line([(23, 20), (28, 20)], '#eef2fa')                       # fleece highlight
+        # arm reaching forward to handlebar
+        p.line([(33, 16), (43, 17)], '#d4d8e0', 3)
+        p.ell([43, 15, 46, 18], '#e4ae88')
+        # Eric's head: dark cap with forward brim + salt-and-pepper beard
+        p.ell([27, 4, 38, 14], '#e4ae88')
+        p.rect(27, 3, 37, 7, '#222836'); p.line([(29, 4), (35, 4)], '#444e64')
+        p.rect(35, 6, 42, 8, '#1a202c')                               # cap brim
+        p.px(35, 9, '#1a1410')                                        # eye
+        p.poly([(28, 10), (38, 10), (39, 14), (30, 15), (27, 12)], '#b8b6b0')  # graying beard
+        p.line([(30, 12), (37, 12)], '#8a8884')
+        p.outline('#14101c')
         frames.append(p.im)
-    sheet_of(frames, 'eric_bike.png', 54, 44)
+    save_sheet(frames, 'eric_bike.png')
 
 
-# ---------------------------------------------------------------- Eric's kids and dogs
-# eric_pack.png: 2 run frames each of: older daughter (16x36), 7-year-old daughter (14x28),
-# son (16x38), white goldendoodle (26x18), tri-color bernedoodle (26x20). Laid out left to right
-# in that order, frame A then frame B for each.
-KID_PAL_BASE = {'k': '#1a1010', 's': '#f2c9a4', 'S': '#d2a07c', 'e': '#201008', 'w': '#f4f4f4', 'n': '#2a2a34'}
-
-
-def kid_sprite(w, h, hair, hair_hi, top, top_dk, pants, style, f):
-    """style: 'medium' shoulder-length hair, 'pony' ponytail, 'boy' short haircut."""
-    pal = dict(KID_PAL_BASE, h=hair, H=hair_hi, t=top, T=top_dk, p=pants)
-    rows = [['.'] * w for _ in range(h)]
-
-    def put(x, y, ch):
-        if 0 <= x < w and 0 <= y < h:
-            rows[y][x] = ch
-
+# ================================================================ 8. ERIC'S KIDS, 5YO BOY & 2 DOODLES (16-bit)
+def make_kid_16(w, h, hair, top, pants, style, f):
+    """Well-proportioned 16-bit running kid sprite."""
+    p = Canvas16(w, h)
     cx = w // 2
-    # head
-    for y in range(1, 9):
-        for x in range(cx - 4, cx + 4):
-            put(x, y, 'k' if (y == 1 and (x < cx - 2 or x > cx + 1)) else 's')
-    for x in range(cx - 3, cx + 3):
-        put(x, 0, 'k')
-    for y in range(1, 4):
-        for x in range(cx - 4, cx + 4):
-            put(x, y, 'h')
-    for x in range(cx - 2, cx + 1):
-        put(x, 1, 'H')
-    put(cx - 4, 4, 'h'); put(cx + 3, 4, 'h')
-    if style == 'medium':
-        for y in range(4, 11):
-            put(cx - 5, y, 'h'); put(cx + 4, y, 'h')
-        put(cx - 5, 11, 'k'); put(cx + 4, 11, 'k')
-    elif style == 'pony':
-        for y in range(3, 9):
-            put(cx - 5 - (y - 3) // 2, y, 'h')
-        put(cx - 4, 3, 'r' if 'r' in pal else 'h')
-    else:
-        put(cx - 4, 4, 'h'); put(cx + 3, 5, 'h')
-    put(cx - 2, 5, 'e'); put(cx + 1, 5, 'e')
-    put(cx - 1, 7, 'm' if 'm' in pal else 'S'); put(cx, 7, 'm' if 'm' in pal else 'S')
-    pal.setdefault('m', '#c0504a')
-    # outline sides of head
-    for y in range(2, 9):
-        if rows[y][cx - 5] == '.':
-            pass
-    # torso
-    top_y = 9
-    bot = h - 9
-    for y in range(top_y, bot):
-        for x in range(cx - 4, cx + 4):
-            put(x, y, 't')
-        put(cx - 5, y, 'k'); put(cx + 4, y, 'k')
-    for x in range(cx - 4, cx + 4):
-        put(x, bot - 1, 'T')
-    # arms swinging
-    if f == 0:
-        put(cx - 6, top_y + 1, 'k'); put(cx - 6, top_y + 2, 't'); put(cx - 6, top_y + 3, 's')
-        put(cx + 5, top_y + 2, 't'); put(cx + 6, top_y + 3, 's')
-    else:
-        put(cx + 5, top_y + 1, 't'); put(cx + 6, top_y + 1, 's')
-        put(cx - 6, top_y + 2, 't'); put(cx - 7 if cx - 7 >= 0 else 0, top_y + 3, 's')
-    # legs running
-    ly = bot
-    if f == 0:
-        legs = [(cx - 4, cx - 2, 0), (cx + 1, cx + 3, 1)]
-    else:
-        legs = [(cx - 3, cx - 1, 1), (cx, cx + 2, 0)]
-    for (a, b, back) in legs:
-        for y in range(ly, h - 2 - (2 if back else 0)):
-            for x in range(a, b + 1):
-                put(x + (-1 if back else 1) * ((y - ly) // 3), y, 'p')
-        sy = h - 2 - (2 if back else 0)
-        for x in range(a - 1, b + 2):
-            put(x + (-1 if back else 1), sy, 'n')
-            put(x + (-1 if back else 2), sy + 1, 'w' if style != 'boy' else 'n')
-    return from_ascii([''.join(r) for r in rows], pal)
-
-
-def doodle(kind, f):
-    """Fluffy doodle running right. kind: 'white' goldendoodle or 'tri' bernedoodle."""
-    w, h = 26, 20
-    if kind == 'white':
-        pal = {'k': '#8a8478', 'f': '#f4f2ea', 'F': '#dcd8cc', 'e': '#201008', 'n': '#2a2020', 't': '#c89a6a'}
-    else:
-        pal = {'k': '#0e0c0c', 'f': '#26242a', 'F': '#3a3840', 'e': '#f4f4f4', 'n': '#0e0c0c', 't': '#b07840', 'w': '#f0eee6'}
-    p = Pen(w, h)
-    K = pal['k']
     bob = 1 if f else 0
-    # tail
-    p.ell([0, 4 + bob, 6, 9 + bob], pal['f'], K)
-    # body
-    p.ell([3, 5 + bob, 20, 15 + bob], pal['f'], K)
-    # head
-    p.ell([15, 1 + bob, 25, 11 + bob], pal['f'], K)
-    p.ell([21, 6 + bob, 25, 10 + bob], pal['F'])       # muzzle
-    p.px(24, 7 + bob, pal['n'])
-    p.px(20, 4 + bob, pal['e'])
-    p.ell([14, 1 + bob, 18, 8 + bob], pal['t'] if kind == 'tri' else pal['F'], K)   # ear
-    # fluff texture
-    for x, y in ((6, 7), (10, 6), (13, 9), (8, 11), (17, 4)):
-        p.px(x, y + bob, pal['F'])
+    hy = 2 + bob
+    # hair behind
+    if style == 'medium':
+        p.ell([cx - 5, hy, cx + 5, hy + 12], hair[0])
+        p.ell([cx - 4, hy, cx + 4, hy + 7], hair[1])
+    elif style == 'pony':
+        p.ell([cx - 8, hy + 2 + f, cx - 3, hy + 8 + f], hair[1])
+        p.ell([cx - 7, hy + 3 + f, cx - 4, hy + 6 + f], hair[2])
+        p.ell([cx - 4, hy, cx + 4, hy + 8], hair[0])
+    else:
+        p.ell([cx - 4, hy, cx + 5, hy + 7], hair[0])
+        p.ell([cx - 3, hy, cx + 4, hy + 4], hair[1])
+    # face
+    draw_face_16(p, cx - 3, hy + 3, 8, 7, skin=('#fce0c2', '#f0c29a', '#cc9670'),
+                 eye='#1a1e2e', smile=True, cheek='#f28c98', facing='right')
+    # hair top highlight
+    p.line([(cx - 2, hy + 1), (cx + 3, hy + 1)], hair[2])
+    # torso with jacket/hoodie shading
+    ty = hy + 11
+    th = max(8, h - 22)
+    p.hgrad(cx - 4, ty, cx + 4, ty + th, top, dither=False)
+    p.line([(cx - 2, ty + 1), (cx - 2, ty + th - 1)], top[0])
+    # swinging arms
+    if f == 0:
+        p.line([(cx - 4, ty + 2), (cx - 7, ty + 6)], top[1], 2); p.px(cx - 7, ty + 7, '#f0c29a')
+        p.line([(cx + 4, ty + 2), (cx + 7, ty + 4)], top[0], 2); p.px(cx + 8, ty + 4, '#f0c29a')
+    else:
+        p.line([(cx - 4, ty + 2), (cx - 6, ty + 5)], top[1], 2); p.px(cx - 6, ty + 6, '#f0c29a')
+        p.line([(cx + 4, ty + 2), (cx + 7, ty + 6)], top[0], 2); p.px(cx + 7, ty + 7, '#f0c29a')
+    # running legs + sneakers
+    ly = ty + th + 1
+    foot_y = h - 3
+    if f == 0:
+        p.line([(cx - 2, ly), (cx - 5, foot_y)], pants[1], 3)
+        p.line([(cx + 2, ly), (cx + 5, foot_y - 1)], pants[0], 3)
+        p.rect(cx - 6, foot_y, cx - 2, foot_y + 1, '#f4f4f8')
+        p.rect(cx + 4, foot_y - 1, cx + 8, foot_y, '#f4f4f8')
+    else:
+        p.line([(cx - 1, ly), (cx - 2, foot_y - 1)], pants[1], 3)
+        p.line([(cx + 1, ly), (cx + 3, foot_y)], pants[0], 3)
+        p.rect(cx - 3, foot_y - 1, cx + 1, foot_y, '#f4f4f8')
+        p.rect(cx + 2, foot_y, cx + 6, foot_y + 1, '#f4f4f8')
+    p.outline('#181422')
+    return p.im
+
+
+def make_doodle_16(kind, f):
+    """Fluffy 16-bit bounding doodle: 'white' goldendoodle or 'tri' Bernedoodle."""
+    w, h = 32, 24
+    p = Canvas16(w, h)
+    bob = 2 if f else 0
+    if kind == 'white':
+        hi, mid, sh, ear = '#ffffff', '#f0ede4', '#cfc8ba', '#dfd6c4'
+        out = '#48423c'
+    else:
+        hi, mid, sh, ear = '#444652', '#262830', '#161820', '#b8763a'
+        out = '#0c0c12'
+    # fluffy tail wagging
+    p.ell([1, 5 + bob, 8, 11 + bob], mid)
+    p.ell([2, 6 + bob, 6, 9 + bob], hi)
+    # bounding legs (draw back legs first)
+    if f == 0:
+        p.line([(8, 15 + bob), (4, 21)], sh, 3); p.line([(20, 15 + bob), (26, 20)], sh, 3)
+        p.line([(10, 15 + bob), (7, 22)], mid, 3); p.line([(21, 15 + bob), (27, 22)], mid, 3)
+    else:
+        p.line([(9, 15 + bob), (12, 22)], sh, 3); p.line([(19, 15 + bob), (17, 21)], sh, 3)
+        p.line([(11, 15 + bob), (14, 22)], mid, 3); p.line([(21, 15 + bob), (22, 22)], mid, 3)
+    # fluffy torso
+    p.ell([5, 6 + bob, 24, 17 + bob], sh)
+    p.ell([6, 6 + bob, 23, 15 + bob], mid)
+    p.ell([8, 7 + bob, 20, 12 + bob], hi)
+    # tri-color Bernedoodle markings (white chest/paws + tan cheeks/brows)
     if kind == 'tri':
-        p.ell([8, 9 + bob, 14, 14 + bob], pal['w'])      # white chest/patch
-        p.rect(18, 8 + bob, 20, 10 + bob, pal['t'])      # tan eyebrow/cheek
-        p.ell([21, 8 + bob, 25, 11 + bob], pal['w'])
-        p.px(24, 7 + bob, pal['n'])
-    # legs: gallop
-    legs = [(6, 9), (16, 19)] if f == 0 else [(8, 11), (14, 17)]
-    for a, b in legs:
-        p.rect(a, 14 + bob, a + 2, 19, pal['f'])
-        p.rect(b - 2, 14 + bob, b, 18 if f else 19, pal['F'])
+        p.ell([12, 10 + bob, 21, 17 + bob], '#f4f2ec')
+        for lx in (7, 26) if f == 0 else (13, 21):
+            p.rect(lx - 1, 20, lx + 2, 22, '#f4f2ec')
+    # fluffy head
+    p.ell([18, 2 + bob, 30, 13 + bob], mid)
+    p.ell([20, 3 + bob, 28, 9 + bob], hi)
+    p.ell([25, 7 + bob, 31, 12 + bob], '#f4f2ec' if kind == 'tri' else sh)  # muzzle
+    p.px(30, 8 + bob, '#141214')                                           # nose
+    p.px(25, 6 + bob, '#141214' if kind == 'white' else '#f8f4e8')         # eye
     if kind == 'tri':
-        p.rect(16, 16 + bob, 19, 18, pal['w'])
+        p.px(25, 5 + bob, '#c88442'); p.rect(22, 9 + bob, 24, 11 + bob, '#c88442')
+    # floppy fluffy ear
+    p.ell([17, 3 + bob, 22, 11 + bob], ear)
+    p.outline(out)
     return p.im
 
 
 def make_pack():
-    parts = []
-    for f in range(2):
-        parts.append(kid_sprite(16, 36, '#6a4428', '#8a5c38', '#d8407a', '#a82a5a', '#3a4a7a', 'medium', f))
-    for f in range(2):
-        parts.append(kid_sprite(14, 28, '#a8743e', '#c99256', '#f4a0c0', '#d8789e', '#7a4aa8', 'pony', f))
-    for f in range(2):
-        parts.append(kid_sprite(16, 38, '#4a3020', '#65442c', '#2f8ad8', '#2068a8', '#3a3a44', 'boy', f))
-    for f in range(2):
-        parts.append(doodle('white', f))
-    for f in range(2):
-        parts.append(doodle('tri', f))
-    W = sum(p.width for p in parts)
-    sheet = Image.new('RGBA', (W, 38), (0, 0, 0, 0))
+    # Layout in eric_pack.png (256x44):
+    # older daughter: 2x (20x42) at x=0,20
+    # 7yo daughter:   2x (18x34) at x=40,58
+    # 5'5" son:       2x (22x44) at x=76,98
+    # white doodle:   2x (32x24) at x=120,152
+    # tri doodle:     2x (32x24) at x=184,216
+    parts = [
+        make_kid_16(20, 42, ('#5c3a22', '#825434', '#a8744c'), ['#f05890', '#cc366c', '#98224c'], ['#4a6298', '#304470'], 'medium', 0),
+        make_kid_16(20, 42, ('#5c3a22', '#825434', '#a8744c'), ['#f05890', '#cc366c', '#98224c'], ['#4a6298', '#304470'], 'medium', 1),
+        make_kid_16(18, 34, ('#986636', '#c28c52', '#e2b478'), ['#f8a4c8', '#e27aa6', '#b85480'], ['#8856b8', '#603888'], 'pony', 0),
+        make_kid_16(18, 34, ('#986636', '#c28c52', '#e2b478'), ['#f8a4c8', '#e27aa6', '#b85480'], ['#8856b8', '#603888'], 'pony', 1),
+        make_kid_16(22, 44, ('#3e281a', '#5e3e28', '#825a3c'), ['#48a4f0', '#2a7cc8', '#1c5896'], ['#3c404e', '#262a34'], 'boy', 0),
+        make_kid_16(22, 44, ('#3e281a', '#5e3e28', '#825a3c'), ['#48a4f0', '#2a7cc8', '#1c5896'], ['#3c404e', '#262a34'], 'boy', 1),
+        make_doodle_16('white', 0), make_doodle_16('white', 1),
+        make_doodle_16('tri', 0), make_doodle_16('tri', 1),
+    ]
+    W = sum(i.width for i in parts)
+    sheet = Image.new('RGBA', (W, 44), (0, 0, 0, 0))
     x = 0
-    for p in parts:
-        sheet.paste(p, (x, 38 - p.height))
-        x += p.width
+    for im in parts:
+        sheet.paste(im, (x, 44 - im.height))
+        x += im.width
     path = os.path.normpath(os.path.join(OUT, 'eric_pack.png'))
     sheet.save(path)
     print('wrote', path, sheet.size)
 
 
-# ---------------------------------------------------------------- Kevin's truck with blonde girls
-# 120 x 52, 2 frames (hair flutter), facing right. Kevin driving (bald, glasses, short beard).
-def draw_blonde(p, x, y, small, f):
-    K = '#1a1010'
-    hair, hi = '#f0d060', '#fff0a0'
-    skin = '#f6d3ae'
-    hw = 7 if small else 8
-    # streaming hair behind (to the left), fluttering between frames
-    stream = 9 if small else 12
+def make_little_boy():
+    """eric_boy.png: 2 run frames (18x30) + 1 waving/catching-breath frame = 54x30."""
+    f0 = make_kid_16(18, 30, ('#744c2c', '#9a6a40', '#be8c5a'), ['#54cc6e', '#32a04a', '#227634'], ['#3c5488', '#263862'], 'boy', 0)
+    f1 = make_kid_16(18, 30, ('#744c2c', '#9a6a40', '#be8c5a'), ['#54cc6e', '#32a04a', '#227634'], ['#3c5488', '#263862'], 'boy', 1)
+    # frame 2: arrived & happily waving beside Eric!
+    p = Canvas16(18, 30)
+    p.im.alpha_composite(f0)
+    p.line([(12, 14), (15, 9)], '#54cc6e', 2); p.ell([14, 7, 17, 10], '#fce0c2')
+    p.outline('#181422')
+    save_sheet([f0, f1, p.im], 'eric_boy.png')
+
+
+# ================================================================ 9. KEVIN'S TRUCK + BLONDE GIRLS + SOCCER BALLS (16-bit)
+def draw_blonde_16(p, x, y, small, f):
+    stream = 12 if small else 16
+    # multi-tone golden hair streaming back in the wind
     for i in range(stream):
-        yy = y + 1 + ((i + f) % 3) - 1
-        p.rect(x - 1 - i, yy, x - 1 - i, yy + 2 + (1 if small else 2), hair if i % 2 == 0 or f else hi)
-    p.px(x - stream, y + 1 + f, hi)
-    # head
-    p.rect(x, y, x + hw - 1, y + 2, hair)
-    p.rect(x + 1, y, x + hw - 3, y, hi)
-    p.rect(x, y + 2, x + 1, y + 8, hair)
-    p.rect(x + 2, y + 3, x + hw - 2, y + 7, skin)
-    p.px(x + hw - 3, y + 4, K); p.px(x + hw - 5, y + 4, K)
-    p.px(x + hw - 4, y + 6, '#c8323c')
-    p.line([(x, y), (x, y + 8)], K)
-    # body
-    top = '#e0508a' if small else '#8a5ad8'
-    p.rect(x, y + 9, x + hw - 1, y + 17, top)
-    p.line([(x, y + 9), (x, y + 17)], K); p.line([(x + hw - 1, y + 9), (x + hw - 1, y + 17)], K)
+        wave = int(round(math.sin((i * 0.65) + f * 2.2) * 1.6))
+        yy = y + 2 + wave
+        thick = 3 if small else 4
+        p.rect(x - i, yy, x - i, yy + thick, '#e8bc3c' if (i + f) % 2 == 0 else '#ffdf6c')
+        p.px(x - i, yy, '#fff6b0')
+        p.px(x - i, yy + thick, '#c49222')
+    hw = 8 if small else 9
+    p.ell([x - 1, y, x + hw, y + 9], '#e8bc3c')
+    p.line([(x + 1, y + 1), (x + hw - 2, y + 1)], '#fff6b0')
+    draw_face_16(p, x + 1, y + 3, hw - 1, 7, skin=('#fce0c2', '#f2c49c', '#d29a72'),
+                 eye='#1c2840', smile=True, cheek='#f48c98', facing='right')
+    top = ['#f46ca0', '#d0467a', '#a02c58'] if small else ['#9a6cf0', '#7448c4', '#522e96']
+    p.hgrad(x, y + 11, x + hw - 1, y + 20, top, dither=False)
 
 
 def make_kevin_truck():
-    W, H = 120, 52
+    W, H = 136, 60
     frames = []
     for f in range(2):
-        p = Pen(W, H)
-        K = '#0c0c12'
-        BL, BL_DK, BL_LT = '#2a4a8a', '#1a3060', '#4068b0'
-        # girls standing in the bed: 25-year-old and 7-year-old
-        draw_blonde(p, 24, 6 + f, False, f)
-        draw_blonde(p, 40, 12, True, 1 - f)
+        p = Canvas16(W, H)
+        B_HI, B_LT, B_MID, B_DK, B_SH = '#6694e0', '#426ec0', '#2a4e98', '#1c346c', '#122248'
+        # 25yo & 7yo blonde girls in the bed with flowing hair
+        draw_blonde_16(p, 26, 7 + f, False, f)
+        draw_blonde_16(p, 44, 13, True, 1 - f)
         # bed
-        p.rect(4, 24, 52, 42, BL)
-        p.rect(4, 24, 52, 25, BL_LT)
-        p.rect(5, 34, 51, 41, BL_DK)
-        for x in range(10, 50, 8):
-            p.line([(x, 27), (x, 40)], '#12244a')
-        p.line([(4, 24), (52, 24)], K); p.line([(4, 24), (4, 42)], K)
-        # some soccer balls in the bed
-        for bx in (8, 15):
-            p.ell([bx, 19, bx + 5, 24], '#f4f4f4', K)
-            p.px(bx + 2, 21, K)
+        p.hgrad(5, 27, 58, 49, [B_LT, B_MID, B_DK, B_SH], dither=True)
+        p.rect(5, 27, 58, 28, B_HI)
+        p.rect(5, 39, 58, 40, B_HI)
+        for rx in range(13, 55, 9):
+            p.line([(rx, 31), (rx, 46)], B_SH); p.line([(rx + 1, 31), (rx + 1, 46)], B_LT)
+        # pile of soccer balls peeking over the bed rail!
+        for bx, by in ((9, 21), (17, 22), (13, 18)):
+            p.ell([bx, by, bx + 7, by + 7], '#f4f6fc', '#161820')
+            p.px(bx + 3, by + 3, '#161820'); p.px(bx + 4, by + 3, '#161820')
+            p.px(bx + 2, by + 5, '#161820'); p.px(bx + 5, by + 2, '#161820')
         # cab
-        p.poly([(52, 42), (52, 12), (56, 7), (78, 7), (85, 21), (88, 22), (88, 42)], BL)
-        p.line([(52, 12), (56, 7), (78, 7), (85, 21)], K)
-        p.rect(53, 8, 77, 9, '#eef3fc')
-        p.poly([(56, 11), (76, 11), (81, 20), (56, 20)], '#b8dcf2')
-        # Kevin in the cab: bald head, glasses, short beard, nervous
-        p.ell([64, 10, 73, 19], '#e8b08a', K)
-        p.rect(65, 10, 72, 11, '#f0c8a8')
-        p.rect(66, 13, 72, 14, '#202028')      # glasses
-        p.px(67, 13, '#d8f0ff'); p.px(71, 13, '#d8f0ff')
-        p.rect(66, 17, 72, 19, '#8a6a50')      # short beard
-        p.px(69, 16, '#6a3a2a')               # worried mouth
-        p.rect(62, 19, 76, 21, '#3a3a44')      # shoulders
-        p.rect(74, 18, 77, 19, '#2a2a30')      # steering wheel
-        p.rect(56, 11, 57, 20, K)
-        p.rect(54, 21, 82, 22, BL_LT)
-        p.rect(74, 25, 78, 26, '#e0e0e0')
-        p.line([(72, 22), (72, 41)], BL_DK)
-        # hood, grille
-        p.rect(88, 22, 112, 36, BL)
-        p.line([(88, 22), (112, 22)], BL_LT)
-        p.rect(88, 32, 112, 36, BL_DK)
-        p.rect(112, 23, 116, 36, '#2a2a32')
-        for y in (26, 29, 32):
-            p.line([(112, y), (116, y)], '#9aa0aa')
-        p.rect(108, 24, 112, 28, '#fff4b8')
-        p.rect(110, 36, 118, 39, '#9aa0aa')
-        p.line([(88, 22), (88, 36)], BL_DK)
-        p.rect(4, 41, 112, 43, '#10182a')
-        for cx in (20, 94):
-            p.ell([cx - 7, 35, cx + 7, 49], K)
-            p.ell([cx - 6, 36, cx + 6, 48], '#1c1c22')
-            p.ell([cx - 3, 39, cx + 3, 45], '#b8bcc4')
-            p.ell([cx - 1, 41, cx + 1, 43], '#5a5e66')
+        p.poly([(58, 49), (58, 13), (64, 7), (90, 7), (98, 23), (102, 24), (102, 49)], B_MID)
+        p.hgrad(59, 24, 101, 49, [B_LT, B_MID, B_DK, B_SH], dither=True)
+        p.rect(60, 39, 100, 40, B_HI)
+        p.rect(63, 6, 90, 8, '#eef4ff')
+        p.poly([(62, 11), (88, 11), (94, 22), (62, 22)], '#a4d4f4')
+        # Kevin driving in the cab (bald crown, glasses, light beard, stressed!)
+        p.ell([70, 10, 81, 21], '#ecc09e')
+        p.line([(72, 11), (78, 11)], '#ffe0c8')       # bald forehead glint
+        p.rect(73, 14, 81, 16, '#262a34')             # glasses frame
+        p.px(74, 15, '#e0f4ff'); p.px(79, 15, '#e0f4ff')
+        p.px(75, 15, '#161820'); p.px(80, 15, '#161820')
+        p.rect(73, 18, 80, 21, '#987a60')             # short beard
+        p.rect(76, 17, 78, 18, '#5a2c24')             # stressed open mouth
+        p.rect(68, 21, 84, 23, '#3c4250')             # shirt
+        p.line([(83, 19), (87, 22)], '#20242c', 2)    # steering wheel
+        p.rect(62, 11, 63, 22, '#1a1e28')
+        p.line([(82, 24), (82, 48)], B_SH)
+        p.rect(84, 28, 90, 30, '#dce4f0')
+        # hood + chrome grille + bright headlight + chrome bumper
+        p.hgrad(102, 24, 126, 42, [B_LT, B_MID, B_DK, B_SH], dither=True)
+        p.line([(102, 24), (126, 24)], B_HI)
+        p.rect(126, 25, 131, 41, '#aeb8c6')
+        for gy2 in (28, 32, 36):
+            p.line([(126, gy2), (131, gy2)], '#444c5a')
+        p.rect(121, 26, 126, 31, '#fff8b8')
+        p.rect(122, 41, 133, 45, '#c4cedc'); p.line([(122, 41), (133, 41)], '#ffffff')
+        p.rect(5, 48, 124, 50, '#0e1830')
+        for cx in (22, 106):
+            p.ell([cx - 10, 39, cx + 10, 55], '#12141c')
+            p.shaded_wheel(cx, 49, r=9)
+        p.outline('#12121e')
         frames.append(p.im)
-    sheet_of(frames, 'kevin_truck.png', W, H)
+    save_sheet(frames, 'kevin_truck.png')
 
 
 def make_soccer_ball():
-    rows = [
-        "..kkkk..",
-        ".kwwwwk.",
-        "kwkwwkwk",
-        "kwwkkwwk",
-        "kwkwwkwk",
-        ".kwwwwk.",
-        "..kkkk..",
-    ]
-    im = from_ascii(rows, {'k': '#141418', 'w': '#f4f4f4'})
-    path = os.path.normpath(os.path.join(OUT, 'soccer_ball.png'))
-    im.save(path)
-    print('wrote', path, im.size)
-
-
-def make_little_boy():
-    """eric_boy.png: small 5-year-old boy, 2 run frames, 12x24 each, facing right."""
-    frames = [kid_sprite(12, 24, '#7a5230', '#9a6c42', '#3fae5a', '#2a8040', '#34406a', 'boy', f) for f in range(2)]
-    sheet_of(frames, 'eric_boy.png', 12, 24)
+    """10x10 16-bit soccer ball, 2 rotation frames."""
+    frames = []
+    for f in range(2):
+        p = Canvas16(10, 10)
+        p.ell([1, 1, 8, 8], '#d4dce8')
+        p.ell([1, 1, 7, 7], '#ffffff')
+        # pentagon patches
+        patches = [(4, 4), (2, 2), (7, 2), (2, 7), (7, 6)] if f == 0 else [(5, 4), (3, 1), (8, 4), (3, 7), (6, 8)]
+        for bx, by in patches:
+            p.rect(bx, by, min(8, bx + 1), min(8, by + 1), '#1c202a')
+        p.outline('#101218')
+        frames.append(p.im)
+    save_sheet(frames, 'soccer_ball.png')
 
 
 if __name__ == '__main__':
     make_house()
-    make_daughter()
     make_truck()
+    make_daughter()
     make_blade()
     make_jeremy()
     make_plow_truck()
     make_eric_bike()
     make_pack()
+    make_little_boy()
     make_kevin_truck()
     make_soccer_ball()
-    make_little_boy()
