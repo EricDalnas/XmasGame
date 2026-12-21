@@ -84,7 +84,7 @@
           this.blocking = canAct && I.held('down');
           if (canAct) {
             // TIRED: catch your breath. +1 heart after ~2 s of standing idle.
-            if (this.tired() && ++this.regenT >= stam('tiredRegenDelayFrames', 120)) { this.hearts++; this.regenT = 0; }
+            if (this.tired() && ++this.regenT >= Math.max(10, Math.round(stam('tiredRegenDelayFrames', 120) / XG.diff('playerStaminaRegenScale')))) { this.hearts++; this.regenT = 0; }
             if (I.consume('left', 6)) this.startDodge('left');
             else if (I.consume('right', 6)) this.startDodge('right');
             else if (I.consume('punchL', 6)) this.startPunch('L', f);

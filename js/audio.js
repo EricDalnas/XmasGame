@@ -111,8 +111,76 @@
     spTrick: () => { tone(880, 0.07, { vol: 0.2 }); tone(1175, 0.09, { vol: 0.2, delay: 0.08 }); },
     spSnap: () => tone(1760, 0.05, { vol: 0.18 }),
     spCash: () => { tone(1976, 0.06, { vol: 0.2 }); tone(2637, 0.14, { vol: 0.22, delay: 0.06 }); noise(0.12, { filter: 'highpass', freq: 4000, vol: 0.08, delay: 0.06 }); },
+    bump: () => { noise(0.12, { freq: 400, vol: 0.45 }); tone(110, 0.12, { slide: -50, vol: 0.3 }); },
+    jump: () => tone(420, 0.14, { slide: 500, vol: 0.18 }),
+    land: () => { noise(0.06, { filter: 'highpass', freq: 3500, vol: 0.14 }); tone(160, 0.06, { slide: -60, vol: 0.15 }); },
+    skid: () => noise(0.35, { filter: 'highpass', freq: 2500, vol: 0.16 }),
     bounce: () => { tone(1200, 0.05, { vol: 0.2 }); tone(800, 0.08, { vol: 0.2, delay: 0.05 }); tone(1200, 0.06, { vol: 0.15, delay: 0.12 }); }
   };
+
+
+  // Original jogging-cutscene theme: driving triangle bass, bright square lead,
+  // arpeggiated pulse harmony, noise drums. 138 BPM, eighth notes (0.5 beat each).
+  const TRAVEL = {
+    bpm: 138,
+    lead: ['E5', 'G5', 'B5', 'E6', 'D6', 'B5', 'G5', 'B5', 'C6', 'B5', 'A5', 'G5', 'F#5', 'G5', 'A5', 'B5',
+      'A5', 'C6', 'E6', 'A5', 'G5', 'B5', 'D6', 'G5', 'F#5', 'A5', 'D6', 'C6', 'B5', 'A5', 'F#5', 'D#5',
+      'E5', 'G5', 'B5', 'E6', 'D6', 'B5', 'G5', 'B5', 'C6', 'E6', 'G6', 'E6', 'D6', 'C6', 'B5', 'A5',
+      'B5', 'A5', 'G5', 'F#5', 'E5', 'F#5', 'G5', 'A5', 'B5', 'D#5', 'F#5', 'A5', 'B5', null, 'B5', null],
+    bass: ['E2', 'E3', 'B2', 'E3', 'E2', 'E3', 'B2', 'E3', 'C3', 'C4', 'G3', 'C4', 'B2', 'B3', 'F#3', 'B3',
+      'A2', 'A3', 'E3', 'A3', 'G2', 'G3', 'D3', 'G3', 'B2', 'B3', 'F#3', 'B3', 'B2', 'A2', 'F#2', 'B2',
+      'E2', 'E3', 'B2', 'E3', 'E2', 'E3', 'B2', 'E3', 'C3', 'C4', 'G3', 'C4', 'A2', 'A3', 'E3', 'A3',
+      'B2', 'B3', 'F#3', 'B3', 'B2', 'B3', 'F#3', 'A3', 'B2', 'F#2', 'B2', 'D#3', 'B2', null, 'B2', 'D#3'],
+    arp: ['B4', 'E5', 'G5', 'E5', 'B4', 'E5', 'G5', 'E5', 'C5', 'E5', 'G5', 'E5', 'D#5', 'F#5', 'B5', 'F#5',
+      'C5', 'E5', 'A5', 'E5', 'B4', 'D5', 'G5', 'D5', 'A4', 'D5', 'F#5', 'D5', 'B4', 'D#5', 'F#5', 'D#5',
+      'B4', 'E5', 'G5', 'E5', 'B4', 'E5', 'G5', 'E5', 'C5', 'E5', 'G5', 'E5', 'C5', 'E5', 'A5', 'E5',
+      'D#5', 'F#5', 'B5', 'F#5', 'D#5', 'F#5', 'A5', 'F#5', 'D#5', 'F#5', 'B5', 'F#5', 'D#5', 'F#5', 'B5', 'D#5'],
+    drums: 'khkskhkskhkskhks' + 'khkskhkskhksKKss'
+  };
+  let travelTimer = null, travelId = 0;
+
+  function drum(t, kind) {
+    const src = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    src.buffer = noiseBuf;
+    const dur = kind === 'K' ? 0.2 : kind === 's' ? 0.12 : 0.035;
+    if (kind === 'K') { f.type = 'lowpass'; f.frequency.value = 900; }
+    else { f.type = 'highpass'; f.frequency.value = kind === 's' ? 1800 : 7000; }
+    g.gain.setValueAtTime(kind === 'k' ? 0.08 : kind === 'K' ? 0.3 : 0.22, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(musicGain);
+    src.start(t); src.stop(t + dur + 0.02);
+    if (kind === 'K') {   // fill: noise plus a low tom thump
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.15);
+      og.gain.setValueAtTime(0.3, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      o.connect(og); og.connect(musicGain); o.start(t); o.stop(t + 0.18);
+    }
+  }
+
+  function stopTravelMusic() {
+    travelId++;
+    clearTimeout(travelTimer);
+    travelTimer = null;
+  }
+
+  function startTravelMusic() {
+    stopMusic();
+    stopTravelMusic();
+    if (!ctx) { pendingSong = null; return; }
+    const id = travelId;
+    const eighth = 60 / TRAVEL.bpm / 2;
+    const loop = () => {
+      if (id !== travelId) return;
+      const t0 = ctx.currentTime + 0.05;
+      TRAVEL.lead.forEach((n, i) => { if (n) note(t0 + i * eighth, hz(n), eighth * 0.85, 'square', 0.13); });
+      TRAVEL.bass.forEach((n, i) => { if (n) note(t0 + i * eighth, hz(n), eighth * 0.8, 'triangle', 0.3); });
+      TRAVEL.arp.forEach((n, i) => { if (n) note(t0 + i * eighth, hz(n), eighth * 0.45, 'square', 0.045); });
+      const drums = TRAVEL.drums + TRAVEL.drums;
+      for (let i = 0; i < drums.length; i++) if (drums[i] !== '.') drum(t0 + i * eighth, drums[i]);
+      travelTimer = setTimeout(loop, TRAVEL.lead.length * eighth * 1000 - 60);
+    };
+    loop();
+  }
 
   function note(t, f, d, type, vol) {
     const osc = ctx.createOscillator(), g = ctx.createGain();
@@ -160,6 +228,8 @@
     sfx(n) { if (ctx && SFX[n]) SFX[n](); },
     music(n) { if (currentSong === n && ctx) return; playSong(n); },
     stopMusic,
+    startTravelMusic,
+    stopTravelMusic,
     toggleMute() {
       muted = !muted;
       if (master) master.gain.value = muted ? 0 : 0.5;

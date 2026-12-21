@@ -128,7 +128,7 @@
       const F = ch.fighter;
       this.ch = ch;
       this.stage = stage;
-      this.maxHp = Math.round(F.hp * (1 + 0.12 * stage));
+      this.maxHp = Math.round(F.hp * (1 + 0.12 * stage) * XG.diff('oppHpScale'));
       this.speed = F.speed * Math.pow(0.93, stage);
       this.power = F.power * (1 + 0.08 * stage);
       this.hp = this.maxHp;
@@ -149,7 +149,7 @@
 
     rest(mult) {
       const r = this.ch.fighter.rest;
-      return Math.round(XG.randInt(r[0], r[1]) * this.speed * (mult || 1));
+      return Math.round(XG.randInt(r[0], r[1]) * this.speed * (mult || 1) * XG.diff('oppCooldownScale'));
     }
 
     go(s) { this.state = s; this.t = 0; }
@@ -211,7 +211,7 @@
       this.sp.i = i;
       this.move = { side: st.side, kind: st.show, strike: st.strike, flash: !!st.flash, dmg: st.dmg, dodge: st.dodge, special: true };
       this.noFlash = !st.flash;
-      this.windLen = Math.max(10, Math.round(st.wind * this.speed));
+      this.windLen = Math.max(10, Math.round(st.wind * this.speed * XG.diff('oppTelegraphScale')));
       this.go('windup');
     }
 
@@ -246,7 +246,7 @@
       if (id === 'taunt') { this.tauntLen = Math.round(52 * this.speed); this.openHits = 0; this.go('taunt'); return; }
       this.move = MOVES[id];
       this.noFlash = !!fast;
-      this.windLen = Math.max(14, Math.round(this.move.wind * this.speed * (fast ? 0.6 : 1)));
+      this.windLen = Math.max(14, Math.round(this.move.wind * this.speed * (fast ? 0.6 : 1) * XG.diff('oppTelegraphScale')));
       this.go('windup');
     }
 

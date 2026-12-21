@@ -63,6 +63,25 @@ window.XG_CONFIG = {
     }
   },
 
+  /* ---------- Difficulty (title screen selector, saved in the browser) ----------
+     NORMAL is all 1.0 = the balanced game exactly as before.
+     oppTelegraphScale        > 1 = opponents wind up longer (more time to see it coming)
+     oppCooldownScale         > 1 = longer pauses between opponent attacks
+     oppDamageScale           multiplies damage the opponent deals to you
+     oppHpScale               multiplies opponent (and boss) max HP
+     playerStaminaRegenScale  > 1 = you catch your breath faster while TIRED */
+  difficulties: {
+    order: ['easy', 'normal', 'hard'],
+    default: 'normal',
+    storageKey: 'xmas_knockout_difficulty',
+    easy:   { label: 'EASY',   desc: 'FOR CASUAL FAMILY FUN',
+              oppTelegraphScale: 1.35, oppCooldownScale: 1.35, oppDamageScale: 0.65, oppHpScale: 0.80, playerStaminaRegenScale: 1.50 },
+    normal: { label: 'NORMAL', desc: 'THE CLASSIC FIGHT',
+              oppTelegraphScale: 1.0,  oppCooldownScale: 1.0,  oppDamageScale: 1.0,  oppHpScale: 1.0,  playerStaminaRegenScale: 1.0 },
+    hard:   { label: 'HARD',   desc: 'A REAL PUNCH-OUT CHALLENGE',
+              oppTelegraphScale: 0.78, oppCooldownScale: 0.75, oppDamageScale: 1.30, oppHpScale: 1.15, playerStaminaRegenScale: 0.75 }
+  },
+
   /* ---------- Title screen ---------- */
   title: {
     line1: 'XMAS',
@@ -82,6 +101,41 @@ window.XG_CONFIG = {
     subtitle: 'PICK ANY MATCHUP',
     quit: 'FREE PLAY',                       // second button on the defeat screen after a Free Play loss
     touchHint: 'TAP REMATCH OR FREE PLAY'
+  },
+
+  /* ---------- Travel cutscenes (Punch-Out-style trip to Judy's house) ----------
+     Played in Circuit Mode right before the Final Boss (Judy) fight, when that
+     fighter has a cutscene (Jeff so far). Preview: FREE PLAY > JEFF CUTSCENE,
+     or ?cutscene=jeff / ?cutscene=1 (works with ?touch=1). Timings are in frames (60 = 1 second). */
+  travelCutscenes: {
+    enabled: true,
+    jeff: {
+      act1Frames: 168,        // Act 1: smashed truck with Jeff's daughter in the bed (~2.8s)
+      act2Frames: 390,        // Act 2: rollerblading montage, jumping obstacles (~6.5s)
+      skipAfterFrames: 90,    // Enter/tap skips ahead to the arrival after this long
+      finalDelayFrames: 60,   // the arrival shot ignores presses for this long (anti-mash)
+      caption1: ["TRUCK'S SMASHED...", "TIME TO BLADE TO MOM'S!"],
+      caption2: 'NOTHING STOPS JOE COOL...',
+      caption3: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!'],
+      prompt: 'PRESS ENTER TO CONTINUE',
+      touchPrompt: 'TAP TO CONTINUE',
+      freePlayButton: 'JEFF CUTSCENE'
+    },
+    jeremy: {
+      caption1: ['PLOW TRUCK OVERHEATED...', 'THE WALL PULLS IT HIMSELF!'],
+      caption2: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!']
+    },
+    eric: {
+      boyDelayFrames: 120,    // 2.0s pause after stopping at Judy's before the 5yo boy runs in
+      caption1: 'KING ERIC LEADS THE PACK!',
+      caption2: ['MOM, NEED YOU TO BABYSIT!', 'WATCH THE KIDS & DOGS!'],
+      captionBoy: ['OH... MAKE THAT 4 KIDS!', "YOU'RE BABYSITTING, MOM!"]
+    },
+    kevin: {
+      caption1: ["WE'RE LATE AGAIN!!", 'WATCH THE SOCCER BALLS!'],
+      caption2: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!']
+    },
+    freePlayButton: 'TRAVEL CUTSCENE'
   },
 
   /* ---------- Bout titles (Tale of the Tape cutscene) ---------- */
@@ -295,4 +349,32 @@ window.XG_CONFIG = {
   XG.fill = function (text, vars) {
     return String(text == null ? '' : text).replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null ? vars[k] : m));
   };
+
+  // Difficulty helpers. The chosen difficulty is saved in localStorage under difficulties.storageKey.
+  const DIFF_KEY = () => XG.cfg('difficulties.storageKey', 'xmas_knockout_difficulty');
+  const DIFF_ORDER = () => XG.cfg('difficulties.order', ['easy', 'normal', 'hard']);
+  let currentDiff = null;
+  XG.getDifficulty = function () {
+    if (currentDiff) return currentDiff;
+    let id = null;
+    try { id = localStorage.getItem(DIFF_KEY()); } catch (e) { /* storage blocked */ }
+    currentDiff = DIFF_ORDER().includes(id) ? id : XG.cfg('difficulties.default', 'normal');
+    return currentDiff;
+  };
+  XG.setDifficulty = function (id) {
+    if (!DIFF_ORDER().includes(id)) return XG.getDifficulty();
+    currentDiff = id;
+    try { localStorage.setItem(DIFF_KEY(), id); } catch (e) { /* storage blocked */ }
+    return id;
+  };
+  XG.cycleDifficulty = function (dir) {
+    const order = DIFF_ORDER(), i = order.indexOf(XG.getDifficulty());
+    return XG.setDifficulty(order[(i + (dir < 0 ? -1 : 1) + order.length) % order.length]);
+  };
+  // One multiplier of the current difficulty, e.g. XG.diff('oppHpScale').
+  XG.diff = function (key) {
+    const v = Number(XG.cfg('difficulties.' + XG.getDifficulty() + '.' + key, 1));
+    return isFinite(v) && v > 0 ? v : 1;
+  };
+  XG.diffLabel = function () { return XG.cfg('difficulties.' + XG.getDifficulty() + '.label', 'NORMAL'); };
 })();

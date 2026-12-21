@@ -126,8 +126,9 @@
     const cv = document.createElement('canvas');
     cv.width = 26; cv.height = 26;
     const g = cv.getContext('2d');
-    g.imageSmoothingEnabled = false;
-    if (im) g.drawImage(im, 0, 0, 64, 64, 0, 0, 26, 26);
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    if (im) g.drawImage(im, 0, 0, im.width || 64, im.height || 64, 0, 0, 26, 26);
     smallCache[key] = cv;
     return cv;
   };
@@ -444,14 +445,14 @@
 
       const px = 128 + Math.round(P.offX), py = 170;
       if (P.blocking && P.state === 'idle') {
-        const dmg = m.kind === 'body' ? 0 : m.dmg * opp.power * (m.kind === 'hay' ? 0.5 : 0.25) * bal('damage.opponentDamageScale', 0.8);
+        const dmg = m.kind === 'body' ? 0 : m.dmg * opp.power * (m.kind === 'hay' ? 0.5 : 0.25) * (bal('damage.opponentDamageScale', 0.8) * XG.diff('oppDamageScale'));
         this.pDmgTaken += Math.min(dmg, Math.max(0, P.hp));
         P.hp -= dmg; P.hearts = Math.max(0, P.hearts - bal(m.kind === 'body' ? 'stamina.blockBodyCost' : 'stamina.blockHeadCost', m.kind === 'body' ? 1 : 2));
         XG.audio.sfx('block'); this.shake = 4; this.spark('guard', px, 168);
         if (P.hp <= 0) this.playerDown();
         return 'blocked';
       }
-      const hitDmg = m.dmg * opp.power * bal('damage.opponentDamageScale', 0.8);
+      const hitDmg = m.dmg * opp.power * (bal('damage.opponentDamageScale', 0.8) * XG.diff('oppDamageScale'));
       this.pDmgTaken += Math.min(hitDmg, Math.max(0, P.hp));
       P.takeHit(hitDmg, this);
       this.oPts++; this.hitstop = 5; this.shake = 10; this.crowdFlash(2);
@@ -700,11 +701,8 @@
       const [pState, oState] = XG.fightPortraitStates(this);
       const hudFace = (id, x, state) => {
         XG.rect(c, x, 2, 28, 28, '#fff');
-        const faces = XG.assets.faces[id] || {};
         c.imageSmoothingEnabled = false;
-        if (state === 'clean' || !XG.portraitFor(id, state)) {
-          if (faces.mini) c.drawImage(faces.mini, x + 1, 3);
-        } else {
+        if (XG.portraitFor(id, state)) {
           c.drawImage(XG.smallPortrait(id, state), x + 1, 3);
         }
       };
