@@ -109,7 +109,8 @@ window.XG_CONFIG = {
     eric: {
       boyDelayFrames: 120,    // 2.0s pause after stopping at Judy's before the 5yo boy runs in
       caption1: 'KING ERIC LEADS THE PACK!',
-      caption2: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!']
+      caption2: ['MOM, NEED YOU TO BABYSIT!', 'WATCH THE KIDS & DOGS!'],
+      captionBoy: ['OH... MAKE THAT 4 KIDS!', "YOU'RE BABYSITTING, MOM!"]
     },
     kevin: {
       caption1: ["WE'RE LATE AGAIN!!", 'WATCH THE SOCCER BALLS!'],

@@ -449,7 +449,8 @@
         const stopped = s.phase === 'arrive';
         spec.drawCast(c, s, stopped);
         if (stopped) {
-          caption(c, cfg(id, 'caption2', ["MADE IT TO JUDY'S!", "TIME FOR THE MAIN EVENT!"]), '#ffd23f');
+          const arrTxt = spec.arriveCaption ? spec.arriveCaption(s) : cfg(id, 'caption2', ["MADE IT TO JUDY'S!", "TIME FOR THE MAIN EVENT!"]);
+          caption(c, arrTxt, '#ffd23f');
           arrivalPrompt(c, s, id);
         } else {
           const txt = spec.rideCaption ? spec.rideCaption(s) : cfg(id, 'caption1', spec.caption);
@@ -508,6 +509,10 @@
       const p = s.scroll / 3746;
       if (p > 0.50 && p < 0.82) return ['3 KIDS AND 2 DOODLES...', 'TRYING TO KEEP UP!'];
       return cfg('eric', 'caption1', 'KING ERIC LEADS THE PACK!');
+    },
+    arriveCaption(s) {
+      if ((s.boyArrivedT || 0) > 0) return cfg('eric', 'captionBoy', ['OH... MAKE THAT 4 KIDS!', "YOU'RE BABYSITTING, MOM!"]);
+      return cfg('eric', 'caption2', ['MOM, NEED YOU TO BABYSIT!', 'WATCH THE KIDS & DOGS!']);
     },
     update(s) {
       if (s.phase === 'arrive') {
