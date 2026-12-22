@@ -544,9 +544,10 @@
       const img = XG.assets.sprites.ringGirl;
       const x = Math.round(this.ringGirlX());
       const posing = this.modeT >= RG_IN && this.modeT < RG_IN + RG_PAUSE;
-      const step = Math.floor(this.modeT / 8) % 2;          // alternate the two walk frames
+      const step = Math.floor(this.modeT / 7) % 4;          // 4-frame walk cycle (stride A, pass A, stride B, pass B)
       const frame = posing ? 0 : step;
-      const y = RG_FEET_Y - RG_H + (posing ? 0 : step);     // 1px bob on every other stride
+      const y = RG_FEET_Y - RG_H;
+      const cardBob = (!posing && (frame === 1 || frame === 3)) ? -2 : 0;
       // soft pixel shadow on the mat under her boots
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.fillRect(x + 22, RG_FEET_Y + 1, 22, 1); ctx.fillRect(x + 18, RG_FEET_Y + 2, 30, 1); ctx.fillRect(x + 22, RG_FEET_Y + 3, 22, 1);
@@ -555,7 +556,7 @@
         ctx.drawImage(img, frame * RG_W, 0, RG_W, RG_H, x, y, RG_W, RG_H);
       }
       // ROUND n centred on the white card (card inside its border: x 4..48, y 3..19 of the frame)
-      XG.text(ctx, 'ROUND ' + this.round, x + 26, y + 8, '#140c14', { align: 'center' });
+      XG.text(ctx, 'ROUND ' + this.round, x + 26, y + 8 + cardBob, '#140c14', { align: 'center' });
       this.drawHud(ctx);
     }
 
