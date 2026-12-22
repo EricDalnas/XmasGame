@@ -154,7 +154,8 @@
     });
     const sheets = [['boxer', 'boxer.png'], ['boxerFront', 'boxer_front.png']];
     sheets.push(['santaRef', 'santa_ref.png']);   // Santa Claus, the referee (see tools/make_santa_ref.py)
-    sheets.push(['ringGirl', 'ring_girl.png']);   // ring card girl, 2 walk frames (see tools/make_ring_girl_asset.py)
+    sheets.push(['ringGirl', 'ring_girl.png']);
+    sheets.push(['familyCrowd', 'family_crowd.png']); // 16 family ringside spectators (see tools/make_family_crowd.py)   // ring card girl, 2 walk frames (see tools/make_ring_girl_asset.py)
     roster.forEach((ch) => {
       if (ch.backSprite) sheets.push([ch.backSprite, ch.backSprite + '.png']);
       if (ch.customSprite) {

@@ -199,7 +199,7 @@
       this.pDmgTaken = 0; this.oDmgTaken = 0; // total HP lost over the whole match (healing doesn't erase it)
       this.cornerTap = false; this.resultTap = false; this.ringGirlTap = false;
       this.mode = 'ringgirl'; this.modeT = 0; this.frame = 0;   // card girl walks across before round 1
-      this.fx = []; this.pops = []; this.flashes = []; this.bills = []; this.shake = 0; this.hitstop = 0;
+      this.fx = []; this.pops = []; this.flashes = []; this.crowdCheer = 0; this.bills = []; this.shake = 0; this.hitstop = 0;
       this.pPts = 0; this.oPts = 0; this.pDowns = 0; this.oDowns = 0;
       this.paused = false; this.result = null; this.done = false;
       this.count = 0; this.countT = 0; this.riseAt = 0; this.getup = 0; this.getupNeed = 0; this.lagO = 1; this.lagP = 1;
@@ -217,6 +217,7 @@
     popup(text, x, y, color, scale) { this.pops.push({ text, x, y, t: 0, color: color || '#fff', scale: scale || 1 }); }
     spark(kind, x, y) { this.fx.push({ kind, x, y, t: 0 }); }
     crowdFlash(n) {
+      if (n >= 2) this.crowdCheer = Math.max(this.crowdCheer, n >= 6 ? 44 : 22);
       for (let i = 0; i < n; i++) this.flashes.push({ x: XG.randInt(8, 246), y: XG.randInt(46, 100), t: 0 });
     }
     spawnBills(x, y, count, big) {
@@ -249,6 +250,7 @@
       this.lagO = fo >= this.lagO ? fo : Math.max(fo, this.lagO - 0.003);
       this.lagP = fp >= this.lagP ? fp : Math.max(fp, this.lagP - 0.003);
       if (this.shake > 0) this.shake--;
+      if (this.crowdCheer > 0) this.crowdCheer--;
       this.fx.forEach((f) => f.t++); this.fx = this.fx.filter((f) => f.t < 14);
       this.pops.forEach((p) => p.t++); this.pops = this.pops.filter((p) => p.t < 40);
       this.flashes.forEach((f) => f.t++); this.flashes = this.flashes.filter((f) => f.t < 6);
@@ -527,7 +529,7 @@
       ctx.save();
       if (this.shake > 0) ctx.translate(this.frame % 2 ? Math.min(3, this.shake) : -Math.min(3, this.shake), 0);
       ctx.drawImage(XG.ringCanvas, 0, 0);
-      XG.drawRingLive(ctx, this.frame, this.flashes);
+      XG.drawRingLive(ctx, this.frame, this.flashes, this.crowdCheer);
 
       this.layerO.c.clearRect(0, 0, XG.W, XG.H);
       O.draw(this.layerO.c);
@@ -566,7 +568,7 @@
 
     drawRingGirl(ctx) {
       ctx.drawImage(XG.ringCanvas, 0, 0);
-      XG.drawRingLive(ctx, this.frame, this.flashes);
+      XG.drawRingLive(ctx, this.frame, this.flashes, this.crowdCheer);
       const img = XG.assets.sprites.ringGirl;
       const x = Math.round(this.ringGirlX());
       const posing = this.modeT >= RG_IN && this.modeT < RG_IN + RG_PAUSE;
