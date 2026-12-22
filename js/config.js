@@ -112,7 +112,7 @@ window.XG_CONFIG = {
     enabled: true,
     jeff: {
       act1Frames: 168,        // Act 1: smashed truck with Jeff's daughter in the bed (~2.8s)
-      act2Frames: 390,        // Act 2: rollerblading montage, jumping obstacles (~6.5s)
+      rideSpeed: 3.15,        // Act 2: rollerblading scroll speed, px/frame (was 2.6; ~4.5s shorter trip)
       skipAfterFrames: 90,    // Enter/tap skips ahead to the arrival after this long
       finalDelayFrames: 60,   // the arrival shot ignores presses for this long (anti-mash)
       caption1: ["TRUCK'S SMASHED...", "TIME TO BLADE TO MOM'S!"],
@@ -124,11 +124,13 @@ window.XG_CONFIG = {
       freePlayButton: 'JEFF CUTSCENE'
     },
     jeremy: {
+      rideSpeed: 1.75,        // scroll speed, px/frame (was 1.5; ~4.3s shorter trip)
       caption1: ['PLOW TRUCK OVERHEATED...', 'THE WALL PULLS IT HIMSELF!'],
       captionMid: ['SNOW PLOW + 3 GIRLS...', 'NO PROBLEM FOR THE WALL!'],
       caption2: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!']
     },
     eric: {
+      rideSpeed: 2.9,         // scroll speed, px/frame (was 2.4; ~4.5s shorter trip)
       boyDelayFrames: 120,    // 2.0s pause after stopping at Judy's before the 5yo boy runs in
       caption1: 'KING ERIC LEADS THE PACK!',
       captionMid: ['3 KIDS AND 2 DOODLES...', 'TRYING TO KEEP UP!'],
@@ -136,6 +138,7 @@ window.XG_CONFIG = {
       captionBoy: ['OH... MAKE THAT 4 KIDS!', "YOU'RE BABYSITTING, MOM!"]
     },
     kevin: {
+      rideSpeed: 3.65,        // scroll speed, px/frame (was 3.0; ~4.5s shorter trip)
       caption1: ["WE'RE LATE AGAIN!!", 'WATCH THE SOCCER BALLS!'],
       captionMid: ['HIT ANOTHER POTHOLE!!', 'THERE GO MORE BALLS!'],
       caption2: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!']
