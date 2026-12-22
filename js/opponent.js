@@ -75,6 +75,8 @@
   const FEET_Y = 250;    // the boots sit below the bottom of the screen
   const HEAD_MIN_Y = 60; // keeps the face clear of the HUD in tall poses
   const HIT_HOLD = 8;    // frames the punch pose is held after it lands
+  const WINCE_FRAMES = 26;  // how long the hit face stays after a punch (~0.4 s)
+  const LOW_HP_FACE = 0.3;  // below this share of HP the opponent wears the dazed face
 
   const sheets = {};
   function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -145,6 +147,7 @@
       this.sp = null; this.spOpen = false; this.fightT = 0;
       this.spNextAt = Math.round(XG.cfg('specialMoves.firstAfterSeconds', 8) * 60);
       this.spLowTried = false; this.bannerText = ''; this.bannerT = 0;
+      this.wince = 0;    // frames the hit face stays up after taking a punch
     }
 
     rest(mult) {
@@ -253,6 +256,7 @@
     update(f) {
       this.t++; this.anim++;
       if (f.mode === 'fight') this.fightT++;
+      if (this.wince > 0) this.wince--;
       if (this.bannerT > 0 && ++this.bannerT > 110) this.bannerT = 0;
       if (this.flash > 0) this.flash--;
       if (this.shake > 0) this.shake--;
@@ -310,6 +314,7 @@
         this.sp = null;
         const dmg = this.maxHp * dmgCfg('starPunchShare', 0.18);
         this.hp -= dmg; this.flash = 8; this.shake = 14;
+        this.wince = WINCE_FRAMES;
         this.stunLen = 70; this.openHits = 1; this.go('stun');
         return { r: 'upper', dmg };
       }
@@ -334,6 +339,7 @@
       else if (this.isOpen()) dmg *= dmgCfg('openMultiplier', 1.35);
 
       this.hp -= dmg; this.flash = 7; this.shake = 8;
+      this.wince = WINCE_FRAMES;
       this.combo++; this.comboT = 70;
 
       // Punch-Out style: an opening only lasts a few clean hits, then he covers up again.
@@ -388,6 +394,18 @@
       }
     }
 
+    // Face expression: 'hit' (wince right after a punch), 'dazed' (stunned / down / worn out) or null (normal).
+    faceExpr() {
+      const st = this.state;
+      if (st === 'down') return 'dazed';
+      if (this.wince > 0) return 'hit';
+      if (st === 'stun') return 'dazed';
+      if (st === 'rise' && this.t < 20) return 'dazed';
+      if (st === 'recover' && this.spOpen && this.t >= HIT_HOLD) return 'dazed';
+      if (this.hp / this.maxHp <= LOW_HP_FACE && st !== 'strike' && st !== 'windup') return 'dazed';
+      return null;
+    }
+
     // Which frame to show, where, and whether it is mirrored.
     place() {
       const f = XG.SPRITES.boxer.frames[this.frameName()];
@@ -421,7 +439,8 @@
       const p = this.place(), f = p.f, sheet = sheetFor(this.ch), s = p.flip ? -1 : 1;
       this.blit(c, sheet.body, p);
 
-      const img = XG.assets.faces[this.ch.id].head;
+      const faces = XG.assets.faces[this.ch.id], expr = this.faceExpr();
+      const img = (expr && faces['head_' + expr]) || faces.head;
       const hx = Math.round(p.x + s * (f.hx - Math.round(f.ax))), hy = Math.round(p.top + f.hy);
       if (img) {
         c.save();

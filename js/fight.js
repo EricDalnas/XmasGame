@@ -119,10 +119,10 @@
   // ---------------------------------------------------------------- beat-up faces
   // Returns a 26x26 copy of a fighter's portrait in the given state, for the HUD corners.
   const smallCache = {};
-  XG.smallPortrait = function (id, state) {
-    const key = id + ':' + state;
+  XG.smallPortrait = function (id, state, expr) {
+    const key = id + ':' + state + ':' + (expr || '');
     if (smallCache[key]) return smallCache[key];
-    const im = XG.portraitFor(id, state);
+    const im = XG.portraitFor(id, state, expr);
     const cv = document.createElement('canvas');
     cv.width = 26; cv.height = 26;
     const g = cv.getContext('2d');
@@ -156,11 +156,29 @@
   };
 
   // The portrait image for a fighter in a given state; falls back to the clean portrait if a sprite is missing.
-  XG.portraitFor = function (id, state) {
+  // expr (optional): 'hit' or 'dazed' picks the matching expression version of that beat-up level.
+  XG.portraitFor = function (id, state, expr) {
     const faces = XG.assets.faces[id] || {};
-    if (state === 'battered' && faces.portrait_battered) return faces.portrait_battered;
-    if (state === 'bruised' && faces.portrait_bruised) return faces.portrait_bruised;
-    return faces.portrait;
+    let base = 'portrait';
+    if (state === 'battered' && faces.portrait_battered) base = 'portrait_battered';
+    else if (state === 'bruised' && faces.portrait_bruised) base = 'portrait_bruised';
+    if (expr && faces[base + '_' + expr]) return faces[base + '_' + expr];
+    return faces[base];
+  };
+
+  // HUD corner expressions. Player: hit face while reeling from a punch, dazed while down or tired.
+  XG.playerHudExpr = function (f) {
+    const P = f.player;
+    if (f.mode === 'countP' || P.state === 'down') return 'dazed';
+    if (P.state === 'hurt' || P.hurtFlash > 0) return 'hit';
+    if (P.tired()) return 'dazed';
+    return null;
+  };
+
+  // Opponent: same expression as the face on his body in the ring.
+  XG.oppHudExpr = function (f) {
+    if (f.mode === 'countO') return 'dazed';
+    return f.opp.faceExpr();
   };
 
   // Balance tuning lives in js/config.js under balance.
@@ -749,15 +767,15 @@
 
       // corner portraits: the normal mini while clean, the beat-up portrait once bruised/battered
       const [pState, oState] = XG.fightPortraitStates(this);
-      const hudFace = (id, x, state) => {
+      const hudFace = (id, x, state, expr) => {
         XG.rect(c, x, 2, 28, 28, '#fff');
         c.imageSmoothingEnabled = false;
-        if (XG.portraitFor(id, state)) {
-          c.drawImage(XG.smallPortrait(id, state), x + 1, 3);
+        if (XG.portraitFor(id, state, expr)) {
+          c.drawImage(XG.smallPortrait(id, state, expr), x + 1, 3);
         }
       };
-      hudFace(P.ch.id, 2, pState);
-      hudFace(O.ch.id, 226, oState);
+      hudFace(P.ch.id, 2, pState, XG.playerHudExpr(this));
+      hudFace(O.ch.id, 226, oState, XG.oppHudExpr(this));
 
       XG.text(c, P.ch.name, 34, 3, '#fff');
       bar(c, 34, 13, 64, 7, P.hp / P.maxHp, '#3adf4a', false, true, this.lagP);

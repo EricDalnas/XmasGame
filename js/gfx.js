@@ -146,7 +146,10 @@
     const jobs = [];
     roster.forEach((ch) => {
       XG.assets.faces[ch.id] = {};
-      ['head', 'portrait', 'mini', 'portrait_bruised', 'portrait_battered'].forEach((k) =>
+      ['head', 'portrait', 'mini', 'portrait_bruised', 'portrait_battered',
+        'head_hit', 'head_dazed',   // hit / stunned faces (see tools/make_hit_faces.py)
+        'portrait_hit', 'portrait_dazed', 'portrait_bruised_hit', 'portrait_bruised_dazed',
+        'portrait_battered_hit', 'portrait_battered_dazed'].forEach((k) =>
         jobs.push(loadImg('assets/faces/' + ch.id + '_' + k + '.png').then((im) => { XG.assets.faces[ch.id][k] = im; })));
     });
     const sheets = [['boxer', 'boxer.png'], ['boxerFront', 'boxer_front.png']];
