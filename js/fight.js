@@ -134,17 +134,13 @@
   };
 
   // Picks which beat-up portrait sprite to show:
-  //   'battered' = knocked down at least once (or, if batteredRequiresKnockdown is false,
-  //                also when damage reaches batteredFrom)
+  //   'battered' = knocked down at least once (the worst damage is only shown after a knockdown)
   //   'bruised'  = never knocked down, but damage is bruisedFrom or more
   //   'clean'    = never knocked down and damage under bruisedFrom
   // frac = share of max HP lost in total (damage adds up over the match). Settings live in config.js.
   XG.portraitState = function (frac, downs) {
-    const bruisedFrom = Number(XG.cfg('betweenRounds.bruisedFrom', 0.5));
-    const needsKnockdown = XG.cfg('betweenRounds.batteredRequiresKnockdown', true) !== false;
-    const batteredFrom = Number(XG.cfg('betweenRounds.batteredFrom', 0.65));
+    const bruisedFrom = Number(XG.cfg('betweenRounds.bruisedFrom', 0.75));
     if (downs >= 1) return 'battered';
-    if (!needsKnockdown && frac >= batteredFrom) return 'battered';
     if (frac >= bruisedFrom) return 'bruised';
     return 'clean';
   };
@@ -348,10 +344,22 @@
       }
     }
 
-    // Decision after the last round: points, then fewer knockdowns, then more HP left.
+    // Decision score for each fighter: [player, opponent].
+    // Landed punches count as before, but each knockdown is worth decisionKnockdownPoints
+    // (it used to be worth only 10 punches, so a busy puncher could win on points after
+    // being knocked down far more often than the opponent).
+    decisionScores() {
+      const kd = Number(XG.cfg('rules.decisionKnockdownPoints', 25));
+      const pPunches = this.pPts - 10 * this.oDownsTotal;   // pPts without the +10 per knockdown
+      const oPunches = this.oPts - 10 * this.pDownsTotal;
+      return [pPunches + kd * this.oDownsTotal, oPunches + kd * this.pDownsTotal];
+    }
+
+    // Decision after the last round: decision score, then fewer knockdowns, then more HP left.
     // A dead-even decision goes to the player.
     decisionWin() {
-      if (this.pPts !== this.oPts) return this.pPts > this.oPts;
+      const [pScore, oScore] = this.decisionScores();
+      if (pScore !== oScore) return pScore > oScore;
       if (this.pDownsTotal !== this.oDownsTotal) return this.pDownsTotal < this.oDownsTotal;
       const pf = this.player.hp / this.player.maxHp, of = Math.max(0, this.opp.hp) / this.opp.maxHp;
       if (pf !== of) return pf > of;
@@ -886,21 +894,6 @@
       if (this.modeT > 10) box(120, me, this.betweenLine(me, myState, pUntouched), '#4dff6a');
       if (this.modeT > 25) box(162, opp, this.betweenLine(opp, oppState, oUntouched), '#ff8080');
 
-      // TKO warning: 2 knockdowns in this round means one more ends the fight (3 in a round = TKO).
-      if (!last && Math.floor(this.modeT / 16) % 2 === 0) {
-        const warn = XG.cfg('betweenRounds.tkoWarning', 'ONE MORE KD = TKO!');
-        const badge = (cx) => {
-          const w = XG.textWidth(warn, 1) + 6;
-          // keep the badge on screen: the portraits sit close to the left and right edges
-          const bx = Math.max(6, Math.min(250 - w, cx - Math.floor(w / 2)));
-          XG.rect(c, bx, 88, w, 11, '#ffd23f');
-          XG.rect(c, bx + 1, 89, w - 2, 9, '#b01020');
-          XG.text(c, warn, bx + Math.floor(w / 2), 90, '#fff', { align: 'center' });
-        };
-        if (this.pDowns >= 2) badge(px + 32);
-        if (this.oDowns >= 2) badge(ox + 32);
-      }
-
       if (!last && this.modeT > XG.cfg('betweenRounds.inputDelayFrames', 55) && Math.floor(this.modeT / 28) % 2 === 0) {
         const prompt = XG.isTouch ? XG.cfg('betweenRounds.touchPrompt', 'TAP FOR ROUND {NEXT}') : XG.cfg('betweenRounds.prompt', 'PRESS ENTER FOR ROUND {NEXT}');
         XG.text(c, XG.fill(prompt, vars), 128, 207, '#fff', { align: 'center', outline: '#000' });
@@ -930,7 +923,10 @@
         const big = r.kind === 'DECISION' ? 3 : 5;
         XG.text(c, r.kind + (r.kind === 'DECISION' ? '' : '!'), 128, 62, '#ffd23f', Object.assign({ scale: big }, o));
         XG.text(c, r.win ? XG.cfg('result.win', 'YOU WIN!') : XG.cfg('result.lose', 'YOU LOSE'), 128, 108, r.win ? '#4dff6a' : '#ff4040', Object.assign({ scale: 3 }, o));
-        if (r.kind === 'DECISION') XG.text(c, XG.fill(XG.cfg('result.points', 'POINTS {P} TO {O}'), { P: this.pPts, O: this.oPts }), 128, 134, '#fff', o);
+        if (r.kind === 'DECISION') {
+          const [pScore, oScore] = this.decisionScores();   // same scores that picked the winner
+          XG.text(c, XG.fill(XG.cfg('result.points', 'POINTS {P} TO {O}'), { P: pScore, O: oScore }), 128, 134, '#fff', o);
+        }
         // the opponent's reaction quote
         const O = this.opp.ch;
         const q = r.win ? XG.cfg('fighters.' + O.id + '.loseQuote', '') : XG.cfg('fighters.' + O.id + '.winQuote', '');
