@@ -184,6 +184,13 @@
   const RG_W = 64, RG_H = 141, RG_FEET_Y = 207;
   const bal = (path, fallback) => Number(XG.cfg('balance.' + path, fallback));
 
+  // Button mashes needed to get up from your knockdown #n (1 or 2) this round, from the current difficulty.
+  function getupMashes(n) {
+    const m = XG.cfg('difficulties.' + XG.getDifficulty() + '.playerGetupMashes', [16, 26]);
+    const v = Array.isArray(m) ? Number(m[n === 1 ? 0 : 1]) : NaN;
+    return v > 0 ? v : [16, 26][n === 1 ? 0 : 1];
+  }
+
   class Fight {
     constructor(game, pch, och, stage, total) {
       this.game = game; this.stage = stage; this.total = total;
@@ -396,7 +403,11 @@
       if (O.ch.cashOnHit) this.spawnBills(128, 108, 22, true);
       if (this.oDowns >= 3) { this.finish('TKO', true); return; }
       this.count = 0; this.countT = 0;
-      this.riseAt = this.oDowns === 1 ? XG.randInt(4, 7) : XG.randInt(7, 10);
+      if (this.oDowns === 1) this.riseAt = XG.randInt(4, 7);
+      else {   // KD #2: KO chance depends on difficulty; otherwise they get up at 7-9
+        const koChance = Number(XG.cfg('difficulties.' + XG.getDifficulty() + '.oppSecondKdKoChance', 0.20));
+        this.riseAt = Math.random() < (isFinite(koChance) ? koChance : 0.20) ? 10 : XG.randInt(7, 9);
+      }
       this.setMode('countO');
     }
 
@@ -415,7 +426,7 @@
       this.shake = 16; this.crowdFlash(8);
       XG.audio.sfx('knockdown');
       if (this.pDowns >= 3) { this.finish('TKO', false); return; }
-      this.count = 0; this.countT = 0; this.getup = 0; this.getupNeed = 10 + 6 * this.pDowns;
+      this.count = 0; this.countT = 0; this.getup = 0; this.getupNeed = getupMashes(this.pDowns);
       this.setMode('countP');
     }
 
@@ -460,8 +471,14 @@
           if (O.ch.cashOnHit && res.special) this.spawnBills(128, 100, 14, true);
           break;
         case 'upper':
-          XG.audio.sfx('hit'); XG.audio.sfx('knockdown'); this.hitstop = 8; this.shake = 12; this.pPts += 4;
-          this.spark('big', x, y); this.popup('STAR PUNCH!', 128, 50, '#4dd0ff'); this.crowdFlash(6);
+          XG.audio.sfx('hit'); XG.audio.sfx('knockdown'); this.pPts += 4;
+          if (res.crit) {   // 25% chance: 1.5x Star Punch, with a louder gold cue
+            this.hitstop = 12; this.shake = 20;
+            this.spark('big', x, y); this.popup('CRIT STAR!', 128, 50, '#ffd23f', 2); this.crowdFlash(10);
+          } else {
+            this.hitstop = 8; this.shake = 12;
+            this.spark('big', x, y); this.popup('STAR PUNCH!', 128, 50, '#4dd0ff'); this.crowdFlash(6);
+          }
           if (O.ch.cashOnHit) this.spawnBills(x, y, XG.randInt(16, 20), true);
           break;
       }

@@ -53,6 +53,8 @@ window.XG_CONFIG = {
       counter: 5,               // flash counter (punch during the yellow flash)
       specialCounter: 6,        // counter after cleanly dodging a whole special move
       starPunchShare: 0.15,     // Star Punch damage, as a share of the opponent's max HP
+      starPunchCritChance: 0.25,     // chance a Star Punch is a crit
+      starPunchCritMultiplier: 1.5,  // crit Star Punch damage multiplier
       opponentDamageScale: 0.8, // multiplies all damage the opponent deals to you
       maxHitsPerOpening: 4      // clean hits before the opponent snaps his guard back up
     },
@@ -70,17 +72,24 @@ window.XG_CONFIG = {
      oppCooldownScale         > 1 = longer pauses between opponent attacks
      oppDamageScale           multiplies damage the opponent deals to you
      oppHpScale               multiplies opponent (and boss) max HP
-     playerStaminaRegenScale  > 1 = you catch your breath faster while TIRED */
+     playerStaminaRegenScale  > 1 = you catch your breath faster while TIRED
+     playerGetupMashes        button mashes needed to get up from your KD #1 and KD #2 in a round
+     oppSecondKdKoChance      chance the opponent is counted out (KO) on their KD #2 in a round.
+                              Read these two with XG.cfg('difficulties.' + XG.getDifficulty() + '.<key>'),
+                              not XG.diff(), which only returns positive numbers. */
   difficulties: {
     order: ['easy', 'normal', 'hard'],
     default: 'normal',
     storageKey: 'xmas_knockout_difficulty',
     easy:   { label: 'EASY',   desc: 'FOR CASUAL FAMILY FUN',
-              oppTelegraphScale: 1.35, oppCooldownScale: 1.35, oppDamageScale: 0.65, oppHpScale: 0.80, playerStaminaRegenScale: 1.50 },
+              oppTelegraphScale: 1.35, oppCooldownScale: 1.35, oppDamageScale: 0.65, oppHpScale: 0.80, playerStaminaRegenScale: 1.50,
+              playerGetupMashes: [12, 18], oppSecondKdKoChance: 0.35 },
     normal: { label: 'NORMAL', desc: 'THE CLASSIC FIGHT',
-              oppTelegraphScale: 1.0,  oppCooldownScale: 1.0,  oppDamageScale: 1.0,  oppHpScale: 1.0,  playerStaminaRegenScale: 1.0 },
+              oppTelegraphScale: 1.0,  oppCooldownScale: 1.0,  oppDamageScale: 1.0,  oppHpScale: 1.0,  playerStaminaRegenScale: 1.0,
+              playerGetupMashes: [16, 26], oppSecondKdKoChance: 0.20 },
     hard:   { label: 'HARD',   desc: 'A REAL PUNCH-OUT CHALLENGE',
-              oppTelegraphScale: 0.78, oppCooldownScale: 0.75, oppDamageScale: 1.30, oppHpScale: 1.15, playerStaminaRegenScale: 0.75 }
+              oppTelegraphScale: 0.78, oppCooldownScale: 0.75, oppDamageScale: 1.30, oppHpScale: 1.15, playerStaminaRegenScale: 0.75,
+              playerGetupMashes: [20, 32], oppSecondKdKoChance: 0.10 }
   },
 
   /* ---------- Title screen ---------- */
