@@ -164,6 +164,10 @@
   };
 
   // Balance tuning lives in js/config.js under balance.
+
+  // Ring card girl timing (60 frames = 1 second): walk in, pose in the middle, walk out.
+  const RG_IN = 66, RG_PAUSE = 42, RG_OUT = 66;
+  const RG_W = 64, RG_H = 141, RG_FEET_Y = 207;
   const bal = (path, fallback) => Number(XG.cfg('balance.' + path, fallback));
 
   class Fight {
@@ -179,8 +183,8 @@
       this.clock = this.roundLen; this.clockT = 0;
       this.pDownsTotal = 0; this.oDownsTotal = 0;
       this.pDmgTaken = 0; this.oDmgTaken = 0; // total HP lost over the whole match (healing doesn't erase it)
-      this.cornerTap = false; this.resultTap = false;
-      this.mode = 'intro'; this.modeT = 0; this.frame = 0;
+      this.cornerTap = false; this.resultTap = false; this.ringGirlTap = false;
+      this.mode = 'ringgirl'; this.modeT = 0; this.frame = 0;   // card girl walks across before round 1
       this.fx = []; this.pops = []; this.flashes = []; this.bills = []; this.shake = 0; this.hitstop = 0;
       this.pPts = 0; this.oPts = 0; this.pDowns = 0; this.oDowns = 0;
       this.paused = false; this.result = null; this.done = false;
@@ -249,6 +253,15 @@
       const idleOpp = () => { O.anim++; };
 
       switch (this.mode) {
+        case 'ringgirl': {
+          // Card girl crossing the ring. Enter / Space / punch / tap skips straight to the round intro.
+          P.update(this, false); idleOpp();
+          const skip = this.modeT > 6 && (I.consume('confirm', 0) || this.ringGirlTap);
+          this.ringGirlTap = false;
+          if (skip || this.modeT >= RG_IN + RG_PAUSE + RG_OUT) this.setMode('intro');
+          break;
+        }
+
         case 'intro':
           P.update(this, false); idleOpp();
           if (this.modeT === 1) XG.audio.sfx('bell1');
@@ -343,7 +356,7 @@
       this.round++; this.clock = this.roundLen; this.clockT = 0; this.oDowns = 0; this.pDowns = 0;
       P.resetRound(); P.hp = Math.min(P.maxHp, P.hp + bal('knockdown.betweenRoundPlayerHeal', 35)); P.addHearts(bal('stamina.betweenRoundGain', 6));
       O.resetRound(); O.hp = Math.min(O.maxHp, O.hp + O.maxHp * bal('knockdown.betweenRoundOpponentHeal', 0.2));
-      this.setMode('intro');
+      this.setMode('ringgirl');   // card girl shows ROUND 2 / ROUND 3 before the next round
     }
 
     oppDown() {
@@ -483,6 +496,7 @@
 
     draw(ctx) {
       if (this.mode === 'roundEnd') { this.drawBetweenRounds(ctx); return; }
+      if (this.mode === 'ringgirl') { this.drawRingGirl(ctx); return; }
       const P = this.player, O = this.opp;
       ctx.save();
       if (this.shake > 0) ctx.translate(this.frame % 2 ? Math.min(3, this.shake) : -Math.min(3, this.shake), 0);
@@ -508,6 +522,42 @@
       this.drawHud(ctx);
       this.drawBanner(ctx);
       this.drawSpecialBanner(ctx);
+    }
+
+    // ---------------------------------------------------------------- ring card girl
+    // Walks across the ring from left to right before every round, holding up a card
+    // that says ROUND 1 / 2 / 3, with a short pose in the middle. Sprite sheet:
+    // assets/sprites/ring_girl.png, 2 frames of 64x141 (see tools/make_ring_girl_asset.py).
+    // The card is blank in the sprite; the round number is drawn on it here.
+
+    ringGirlX() {
+      const T = this.modeT, START = -66, MID = 96, END = 258;
+      if (T < RG_IN) return START + (MID - START) * (T / RG_IN);
+      if (T < RG_IN + RG_PAUSE) return MID;
+      const k = Math.min(1, (T - RG_IN - RG_PAUSE) / RG_OUT);
+      return MID + (END - MID) * k;
+    }
+
+    drawRingGirl(ctx) {
+      ctx.drawImage(XG.ringCanvas, 0, 0);
+      XG.drawRingLive(ctx, this.frame, this.flashes);
+      const img = XG.assets.sprites.ringGirl;
+      const x = Math.round(this.ringGirlX());
+      const posing = this.modeT >= RG_IN && this.modeT < RG_IN + RG_PAUSE;
+      const step = Math.floor(this.modeT / 7) % 4;          // 4-frame walk cycle (stride A, pass A, stride B, pass B)
+      const frame = posing ? 0 : step;
+      const y = RG_FEET_Y - RG_H;
+      const cardBob = (!posing && (frame === 1 || frame === 3)) ? -2 : 0;
+      // soft pixel shadow on the mat under her boots
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(x + 22, RG_FEET_Y + 1, 22, 1); ctx.fillRect(x + 18, RG_FEET_Y + 2, 30, 1); ctx.fillRect(x + 22, RG_FEET_Y + 3, 22, 1);
+      if (img) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, frame * RG_W, 0, RG_W, RG_H, x, y, RG_W, RG_H);
+      }
+      // ROUND n centred on the white card (card inside its border: x 4..48, y 3..19 of the frame)
+      XG.text(ctx, 'ROUND ' + this.round, x + 26, y + 8 + cardBob, '#140c14', { align: 'center' });
+      this.drawHud(ctx);
     }
 
     // ---------------------------------------------------------------- Santa referee

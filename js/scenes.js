@@ -588,6 +588,7 @@
       const tap = XG.input.takeTap();
       if (tap && f.mode === 'result') f.resultTap = true;   // the fight decides when a click counts
       if (tap && f.mode === 'roundEnd') f.cornerTap = true;
+      if (tap && f.mode === 'ringgirl') f.ringGirlTap = true;
       f.update();
     }
     draw_fight(c) { this.fight.draw(c); }

@@ -151,6 +151,7 @@
     });
     const sheets = [['boxer', 'boxer.png'], ['boxerFront', 'boxer_front.png']];
     sheets.push(['santaRef', 'santa_ref.png']);   // Santa Claus, the referee (see tools/make_santa_ref.py)
+    sheets.push(['ringGirl', 'ring_girl.png']);   // ring card girl, 2 walk frames (see tools/make_ring_girl_asset.py)
     roster.forEach((ch) => {
       if (ch.backSprite) sheets.push([ch.backSprite, ch.backSprite + '.png']);
       if (ch.customSprite) {
