@@ -18,7 +18,8 @@ window.XG_CONFIG = {
   /* ---------- Round rules ---------- */
   rules: {
     roundDurationSeconds: 45,  // length of one round in real seconds (shown on the clock)
-    maxRounds: 3               // rounds per match; after the last round it's a decision
+    maxRounds: 3,              // rounds per match; after the last round it's a decision
+    decisionKnockdownPoints: 25 // decision score: each knockdown counts this many landed punches (a punch = 1)
   },
 
   /* ---------- Balance (stamina, damage, pacing) ----------
@@ -259,12 +260,9 @@ window.XG_CONFIG = {
     // Damage = share of max HP lost in total over the match.
     //   clean:    0 knockdowns and damage under bruisedFrom
     //   bruised:  0 knockdowns and damage bruisedFrom or more
-    //   battered: knocked down at least once
-    bruisedFrom: 0.50,
-    batteredRequiresKnockdown: true,   // false = also battered when damage reaches batteredFrom
-    batteredFrom: 0.65,                // only used when batteredRequiresKnockdown is false
+    //   battered: knocked down at least once (never shown without a knockdown)
+    bruisedFrom: 0.75,
     untouchedMax: 0.15,                // under this damage and 0 knockdowns = "untouched" brag line
-    tkoWarning: 'ONE MORE KD = TKO!',  // shown when a fighter has 2 knockdowns in the round
     damageLabel: 'DAMAGE TAKEN',
     knockdownsLabel: 'KNOCKDOWNS',
     defaults: {
