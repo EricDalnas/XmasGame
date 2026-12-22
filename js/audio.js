@@ -1,6 +1,7 @@
 (function () {
   const XG = (window.XG = window.XG || {});
   let ctx = null, master = null, musicGain = null, noiseBuf = null;
+  let songBus = null, travelBus = null;
   let muted = false, musicId = 0, musicTimer = null, pendingSong = null, currentSong = null;
 
   const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -53,7 +54,8 @@
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    if (pendingSong) { const s = pendingSong; pendingSong = null; playSong(s); }
+    if (pendingSong === '__travel__') { pendingSong = null; startTravelMusic(); }
+    else if (pendingSong) { const s = pendingSong; pendingSong = null; playSong(s); }
   }
 
   function tone(f, dur, o) {
@@ -139,7 +141,7 @@
   };
   let travelTimer = null, travelId = 0;
 
-  function drum(t, kind) {
+  function drum(t, kind, bus) {
     const src = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
     src.buffer = noiseBuf;
     const dur = kind === 'K' ? 0.2 : kind === 's' ? 0.12 : 0.035;
@@ -147,62 +149,81 @@
     else { f.type = 'highpass'; f.frequency.value = kind === 's' ? 1800 : 7000; }
     g.gain.setValueAtTime(kind === 'k' ? 0.08 : kind === 'K' ? 0.3 : 0.22, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f); f.connect(g); g.connect(musicGain);
+    src.connect(f); f.connect(g); g.connect(bus || musicGain);
     src.start(t); src.stop(t + dur + 0.02);
     if (kind === 'K') {   // fill: noise plus a low tom thump
       const o = ctx.createOscillator(), og = ctx.createGain();
       o.type = 'triangle'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.15);
       og.gain.setValueAtTime(0.3, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-      o.connect(og); og.connect(musicGain); o.start(t); o.stop(t + 0.18);
+      o.connect(og); og.connect(bus || musicGain); o.start(t); o.stop(t + 0.18);
     }
+  }
+
+  function killBus(bus) {
+    if (!bus) return null;
+    try { bus.gain.setValueAtTime(0, ctx.currentTime); bus.disconnect(); } catch (e) {}
+    return null;
   }
 
   function stopTravelMusic() {
     travelId++;
     clearTimeout(travelTimer);
     travelTimer = null;
+    travelBus = killBus(travelBus);
+    if (pendingSong === '__travel__') pendingSong = null;
   }
 
   function startTravelMusic() {
     stopMusic();
     stopTravelMusic();
-    if (!ctx) { pendingSong = null; return; }
+    if (!ctx) { pendingSong = '__travel__'; return; }
+    const bus = ctx.createGain();
+    bus.gain.value = 1;
+    bus.connect(musicGain);
+    travelBus = bus;
     const id = travelId;
     const eighth = 60 / TRAVEL.bpm / 2;
     const loop = () => {
       if (id !== travelId) return;
       const t0 = ctx.currentTime + 0.05;
-      TRAVEL.lead.forEach((n, i) => { if (n) note(t0 + i * eighth, hz(n), eighth * 0.85, 'square', 0.13); });
-      TRAVEL.bass.forEach((n, i) => { if (n) note(t0 + i * eighth, hz(n), eighth * 0.8, 'triangle', 0.3); });
-      TRAVEL.arp.forEach((n, i) => { if (n) note(t0 + i * eighth, hz(n), eighth * 0.45, 'square', 0.045); });
+      TRAVEL.lead.forEach((n, i) => { if (n) note(t0 + i * eighth, hz(n), eighth * 0.85, 'square', 0.13, bus); });
+      TRAVEL.bass.forEach((n, i) => { if (n) note(t0 + i * eighth, hz(n), eighth * 0.8, 'triangle', 0.3, bus); });
+      TRAVEL.arp.forEach((n, i) => { if (n) note(t0 + i * eighth, hz(n), eighth * 0.45, 'square', 0.045, bus); });
       const drums = TRAVEL.drums + TRAVEL.drums;
-      for (let i = 0; i < drums.length; i++) if (drums[i] !== '.') drum(t0 + i * eighth, drums[i]);
+      for (let i = 0; i < drums.length; i++) if (drums[i] !== '.') drum(t0 + i * eighth, drums[i], bus);
       travelTimer = setTimeout(loop, TRAVEL.lead.length * eighth * 1000 - 60);
     };
     loop();
   }
 
-  function note(t, f, d, type, vol) {
+  function note(t, f, d, type, vol, bus) {
     const osc = ctx.createOscillator(), g = ctx.createGain();
     osc.type = type; osc.frequency.value = f;
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    osc.connect(g); g.connect(musicGain);
+    osc.connect(g); g.connect(bus || musicGain);
     osc.start(t); osc.stop(t + d + 0.02);
   }
 
   function stopMusic() {
     musicId++;
     clearTimeout(musicTimer);
+    musicTimer = null;
+    songBus = killBus(songBus);
     currentSong = null;
-    pendingSong = null;
+    if (pendingSong !== '__travel__') pendingSong = null;
   }
 
   function playSong(name) {
+    stopTravelMusic();
     stopMusic();
     const song = SONGS[name];
     if (!song) return;
     if (!ctx) { pendingSong = name; return; }
+    const bus = ctx.createGain();
+    bus.gain.value = 1;
+    bus.connect(musicGain);
+    songBus = bus;
     currentSong = name;
     const id = musicId;
     const loop = () => {
@@ -213,7 +234,7 @@
         let t = t0;
         tr.notes.forEach(([n, b]) => {
           const d = (b * 60) / song.bpm;
-          if (n) note(t, hz(n), d * 0.92, tr.type, tr.vol);
+          if (n) note(t, hz(n), d * 0.92, tr.type, tr.vol, bus);
           t += d;
         });
         total = Math.max(total, t - t0);
