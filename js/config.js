@@ -74,22 +74,23 @@ window.XG_CONFIG = {
      oppHpScale               multiplies opponent (and boss) max HP
      playerStaminaRegenScale  > 1 = you catch your breath faster while TIRED
      playerGetupMashes        button mashes needed to get up from your KD #1 and KD #2 in a round
+     oppFirstKdKoChance       chance the opponent is counted out (KO) on their KD #1 in a round
      oppSecondKdKoChance      chance the opponent is counted out (KO) on their KD #2 in a round.
-                              Read these two with XG.cfg('difficulties.' + XG.getDifficulty() + '.<key>'),
+                              Read these three with XG.cfg('difficulties.' + XG.getDifficulty() + '.<key>'),
                               not XG.diff(), which only returns positive numbers. */
   difficulties: {
     order: ['easy', 'normal', 'hard'],
     default: 'normal',
     storageKey: 'xmas_knockout_difficulty',
     easy:   { label: 'EASY',   desc: 'FOR CASUAL FAMILY FUN',
-              oppTelegraphScale: 1.35, oppCooldownScale: 1.35, oppDamageScale: 0.65, oppHpScale: 0.80, playerStaminaRegenScale: 1.50,
-              playerGetupMashes: [12, 18], oppSecondKdKoChance: 0.35 },
+              oppTelegraphScale: 1.65, oppCooldownScale: 1.65, oppDamageScale: 0.45, oppHpScale: 0.68, playerStaminaRegenScale: 2.00,
+              playerGetupMashes: [8, 13], oppFirstKdKoChance: 0.25, oppSecondKdKoChance: 0.65 },
     normal: { label: 'NORMAL', desc: 'THE CLASSIC FIGHT',
               oppTelegraphScale: 1.0,  oppCooldownScale: 1.0,  oppDamageScale: 1.0,  oppHpScale: 1.0,  playerStaminaRegenScale: 1.0,
-              playerGetupMashes: [16, 26], oppSecondKdKoChance: 0.20 },
+              playerGetupMashes: [16, 26], oppFirstKdKoChance: 0.10, oppSecondKdKoChance: 0.35 },
     hard:   { label: 'HARD',   desc: 'A REAL PUNCH-OUT CHALLENGE',
               oppTelegraphScale: 0.78, oppCooldownScale: 0.75, oppDamageScale: 1.30, oppHpScale: 1.15, playerStaminaRegenScale: 0.75,
-              playerGetupMashes: [20, 32], oppSecondKdKoChance: 0.10 }
+              playerGetupMashes: [20, 32], oppFirstKdKoChance: 0.0,  oppSecondKdKoChance: 0.18 }
   },
 
   /* ---------- Title screen ---------- */
