@@ -312,11 +312,12 @@
 
       if (upper) {
         this.sp = null;
-        const dmg = this.maxHp * dmgCfg('starPunchShare', 0.18);
-        this.hp -= dmg; this.flash = 8; this.shake = 14;
+        const crit = Math.random() < dmgCfg('starPunchCritChance', 0.25);
+        const dmg = this.maxHp * dmgCfg('starPunchShare', 0.15) * (crit ? dmgCfg('starPunchCritMultiplier', 1.5) : 1);
+        this.hp -= dmg; this.flash = crit ? 14 : 8; this.shake = crit ? 22 : 14;
         this.wince = WINCE_FRAMES;
         this.stunLen = 70; this.openHits = 1; this.go('stun');
-        return { r: 'upper', dmg };
+        return { r: 'upper', dmg, crit };
       }
 
       if (st === 'idle' && ((this.guard === 'head' && high) || (this.guard === 'body' && !high))) {
