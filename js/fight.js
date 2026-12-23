@@ -741,7 +741,7 @@
       if (!O.bannerT || !O.bannerText || this.mode !== 'fight') return;
       if (O.bannerT < 6 && O.bannerT % 2) return;   // quick flicker as it appears
       const text = O.bannerText;
-      const w = XG.textWidth(text, 2) + 12;
+      const w = Math.min(XG.textWidth(text, 2) + 12, XG.W - 2);   // long names (e.g. OVERTIME TOWER POWER!) stay on screen
       const x = Math.round(128 - w / 2), y = 46;
       const col = O.sp ? O.sp.def.color : '#ffd23f';
       XG.rect(c, x - 1, y - 1, w + 2, 20, '#000');

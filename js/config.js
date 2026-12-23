@@ -251,8 +251,8 @@ window.XG_CONFIG = {
       betweenTied: 'I\'LL NEVER FINANCIALLY RECOVER FROM THIS!',
       betweenUntouched: 'ZERO WITHDRAWALS. MY VAULT IS AIRTIGHT!',
       loseQuote: 'FINE, TAKE THE CASH! MERRY CHRISTMAS!',
-      specialName: 'AUDIT FLURRY',
-      specialCallout: 'AUDIT FLURRY!'
+      specialName: 'OVERTIME TOWER POWER',
+      specialCallout: 'OVERTIME TOWER POWER!'
     }
   },
 
