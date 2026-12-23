@@ -184,6 +184,13 @@
   const RG_W = 64, RG_H = 141, RG_FEET_Y = 207;
   const bal = (path, fallback) => Number(XG.cfg('balance.' + path, fallback));
 
+  // Chance the opponent is counted out on their knockdown #n (1 or 2) this round, from the current difficulty.
+  function oppKdKoChance(n) {
+    const fallback = n === 1 ? 0.10 : 0.35;
+    const v = Number(XG.cfg('difficulties.' + XG.getDifficulty() + (n === 1 ? '.oppFirstKdKoChance' : '.oppSecondKdKoChance'), fallback));
+    return isFinite(v) && v >= 0 ? v : fallback;   // 0 is valid (Hard, KD #1)
+  }
+
   // Button mashes needed to get up from your knockdown #n (1 or 2) this round, from the current difficulty.
   function getupMashes(n) {
     const m = XG.cfg('difficulties.' + XG.getDifficulty() + '.playerGetupMashes', [16, 26]);
@@ -403,11 +410,11 @@
       if (O.ch.cashOnHit) this.spawnBills(128, 108, 22, true);
       if (this.oDowns >= 3) { this.finish('TKO', true); return; }
       this.count = 0; this.countT = 0;
-      if (this.oDowns === 1) this.riseAt = XG.randInt(4, 7);
-      else {   // KD #2: KO chance depends on difficulty; otherwise they get up at 7-9
-        const koChance = Number(XG.cfg('difficulties.' + XG.getDifficulty() + '.oppSecondKdKoChance', 0.20));
-        this.riseAt = Math.random() < (isFinite(koChance) ? koChance : 0.20) ? 10 : XG.randInt(7, 9);
-      }
+      // KO chance on KD #1 and KD #2 depends on difficulty; a KO means riseAt 10, so Santa counts to 10.
+      const koChance = oppKdKoChance(this.oDowns);
+      const ko = Math.random() < koChance;
+      if (this.oDowns === 1) this.riseAt = ko ? 10 : XG.randInt(4, 7);
+      else this.riseAt = ko ? 10 : XG.randInt(7, 9);
       this.setMode('countO');
     }
 
@@ -734,7 +741,7 @@
       if (!O.bannerT || !O.bannerText || this.mode !== 'fight') return;
       if (O.bannerT < 6 && O.bannerT % 2) return;   // quick flicker as it appears
       const text = O.bannerText;
-      const w = XG.textWidth(text, 2) + 12;
+      const w = Math.min(XG.textWidth(text, 2) + 12, XG.W - 2);   // long names (e.g. OVERTIME TOWER POWER!) stay on screen
       const x = Math.round(128 - w / 2), y = 46;
       const col = O.sp ? O.sp.def.color : '#ffd23f';
       XG.rect(c, x - 1, y - 1, w + 2, 20, '#000');
