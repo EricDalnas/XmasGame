@@ -325,7 +325,8 @@
       if (s.phase === 'truck' && s.t >= A1) { s.phase = 'ride'; s.phaseT = 0; }
       if (s.phase === 'ride') {
         const remain = this.houseStop - s.scroll;
-        const speed = remain < 150 ? Math.max(0.6, 2.6 * remain / 150) : 2.6;
+        const cruise = cfg('jeff', 'rideSpeed', 3.15);
+        const speed = remain < 150 ? Math.max(0.6, cruise * remain / 150) : cruise;
         s.scroll += speed;
         const next = this.obstacles.find((o) => !o.jumped && o.at + o.w > s.scroll - 10);
         if (next && !s.air && next.at - s.scroll < 26 && remain > 150) {
@@ -434,7 +435,8 @@
         if (s.phase === 'truck') { s.phase = 'ride'; s.phaseT = 0; }
         if (s.phase === 'ride') {
           const remain = spec.houseStop - s.scroll;
-          s.scroll += remain < 150 ? Math.max(0.6, spec.speed * remain / 150) : spec.speed;
+          const cruise = cfg(id, 'rideSpeed', spec.speed);
+          s.scroll += remain < 150 ? Math.max(0.6, cruise * remain / 150) : cruise;
           if (remain <= 0.6) { s.scroll = spec.houseStop; s.phase = 'arrive'; s.phaseT = 0; s.skid = 20; XG.audio.sfx('skid'); }
         }
         if (s.phase === 'arrive' && s.skid > 0) s.skid--;
