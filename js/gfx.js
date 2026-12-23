@@ -29,7 +29,7 @@
     "'": '00100 00100 01000 00000 00000 00000 00000', '/': '00001 00010 00010 00100 01000 01000 10000',
     '%': '11001 11010 00010 00100 01000 01011 10011', '+': '00000 00100 00100 11111 00100 00100 00000',
     '=': '00000 00000 11111 00000 11111 00000 00000',
-    '*': '00000 10101 01110 11111 01110 10101 00000', '<': '00010 00100 01000 10000 01000 00100 00010',
+    '*': '00000 10101 01110 11111 01110 10101 00000', '&': '01100 10010 10100 01000 10101 10010 01101', '<': '00010 00100 01000 10000 01000 00100 00010',
     '"': '01010 01010 01010 00000 00000 00000 00000',
     '>': '01000 00100 00010 00001 00010 00100 01000', '(': '00010 00100 01000 01000 01000 00100 00010',
     ')': '01000 00100 00010 00010 00010 00100 01000', ' ': '00000 00000 00000 00000 00000 00000 00000'
@@ -156,6 +156,7 @@
     sheets.push(['santaRef', 'santa_ref.png']);   // Santa Claus, the referee (see tools/make_santa_ref.py)
     sheets.push(['ringGirl', 'ring_girl.png']);
     sheets.push(['familyCrowd', 'family_crowd.png']); // 16 family ringside spectators (see tools/make_family_crowd.py)   // ring card girl, 2 walk frames (see tools/make_ring_girl_asset.py)
+    sheets.push(['judyHouse', 'judy_house.png']);   // Mom's house, used behind the story cards
     roster.forEach((ch) => {
       if (ch.backSprite) sheets.push([ch.backSprite, ch.backSprite + '.png']);
       if (ch.customSprite) {

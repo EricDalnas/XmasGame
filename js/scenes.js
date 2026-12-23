@@ -51,6 +51,55 @@
     return out;
   }
 
+  // Golden championship belt with an XMAS plate in the middle (pixel art, drawn from rectangles).
+  function drawBelt(c, cx, cy, scale) {
+    const s = scale || 1;
+    const R = (x, y, w, h, col) => XG.rect(c, Math.round(cx + x * s), Math.round(cy + y * s), Math.round(w * s), Math.round(h * s), col);
+    // leather strap with gold studs
+    R(-44, -6, 88, 13, '#3a1c08');
+    R(-43, -5, 86, 11, '#8a4a1a');
+    R(-43, -5, 86, 2, '#b06a2a');
+    for (let x = -40; x <= 38; x += 6) { if (Math.abs(x) > 20) { R(x, 0, 2, 2, '#ffd23f'); } }
+    // side plates
+    [-30, 22].forEach((x) => {
+      R(x, -8, 9, 17, '#8a5a10');
+      R(x + 1, -7, 7, 15, '#ffd23f');
+      R(x + 3, -4, 3, 9, '#c8922a');
+    });
+    // center plate
+    R(-17, -12, 34, 25, '#6b4408');
+    R(-16, -11, 32, 23, '#ffd23f');
+    R(-14, -9, 28, 19, '#ffe98a');
+    R(-14, -9, 28, 2, '#fff6c8');
+    XG.text(c, 'XMAS', cx, Math.round(cy - 3 * s), '#8a1a10', { align: 'center' });
+    // little red gems on the plate corners
+    [[-12, -7], [10, -7], [-12, 6], [10, 6]].forEach(([x, y]) => R(x, y, 2, 2, '#d62828'));
+  }
+
+  // One falling dollar bill, same retro look as the bills that fly out of Judy in js/fight.js.
+  function drawBill(c, b) {
+    const x = Math.round(b.x), y = Math.round(b.y);
+    const frame = (Math.floor(b.t / 7) + b.spin) % 3;
+    if (frame === 0) {
+      XG.rect(c, x - 6, y - 3, 12, 6, '#0d4018');
+      XG.rect(c, x - 5, y - 2, 10, 4, '#38c452');
+      XG.rect(c, x - 4, y - 1, 2, 2, '#98f5a8');
+      XG.rect(c, x + 2, y - 1, 2, 2, '#98f5a8');
+      XG.rect(c, x - 1, y - 2, 2, 4, '#1b6e2c');
+      XG.rect(c, x - 1, y - 1, 2, 2, '#e8ffe8');
+    } else if (frame === 1) {
+      XG.rect(c, x - 5, y - 4, 7, 4, '#0d4018');
+      XG.rect(c, x - 2, y - 1, 7, 4, '#0d4018');
+      XG.rect(c, x - 4, y - 3, 5, 2, '#38c452');
+      XG.rect(c, x - 1, y, 5, 2, '#38c452');
+      XG.rect(c, x - 1, y - 2, 2, 3, '#e8ffe8');
+    } else {
+      XG.rect(c, x - 5, y - 2, 10, 4, '#0d4018');
+      XG.rect(c, x - 4, y - 1, 8, 2, '#5ae070');
+      XG.rect(c, x - 1, y - 1, 2, 2, '#e8ffe8');
+    }
+  }
+
   class Game {
     constructor() {
       this.roster = XG.ROSTER;
@@ -59,6 +108,7 @@
       this.player = null; this.opps = []; this.stage = 0; this.fight = null;
       this.snow = Array.from({ length: 70 }, () => ({ x: Math.random() * 256, y: Math.random() * 224, s: 0.3 + Math.random() * 0.9 }));
       this.confetti = [];
+      this.moneyBills = [];
       this.secretTaps = [];
       this.testMe = 0;
       this.testOpp = Math.max(0, this.roster.findIndex((c) => c.isBoss));
@@ -90,6 +140,18 @@
       const cs = params.get('cutscene');
       if (cs) {   // ?cutscene=jeff or ?cutscene=1: preview a travel cutscene, then back to the title
         this.startTravelCutscene(cs === '1' || cs === 'true' ? 'jeff' : cs.toLowerCase(), () => { this.goto('title'); XG.audio.music('xmas'); });
+        return;
+      }
+      const story = params.get('story');
+      if (story) {   // ?story=intro | belt | boss | win, optional &p=kevin: preview a story card
+        const meCh = this.findFighter(params.get('p') || params.get('me'), this.playable) || this.playable[0];
+        this.player = meCh;
+        this.fromTest = false;
+        this.opps = this.roster.filter((c) => c !== meCh).sort((a, b) => a.tier - b.tier);
+        this.stage = Math.max(0, this.opps.length - 1);
+        const back = () => { this.goto('title'); this.titleSel = 0; };
+        if (story === 'win') { this.goto('champion'); return; }
+        this.startStory(['intro', 'belt', 'boss'].includes(story) ? story : 'intro', back);
         return;
       }
       const oppParam = params.get('opp') || params.get('fight');
@@ -148,8 +210,33 @@
       this.fromTest = false;
       this.opps = this.roster.filter((c) => c !== this.player).sort((a, b) => a.tier - b.tier);
       this.stage = 0;
+      // Beat 1: the pre-party tournament story card, then the Tale of the Tape for Bout 1
+      if (this.storyOn()) this.startStory('intro', () => this.startBoutTape());
+      else this.startBoutTape();
+    }
+
+    startBoutTape() {
       this.goto('vs');
       XG.audio.sfx('bell1');
+    }
+
+    storyOn() { return XG.cfg('story.enabled', true) !== false; }
+
+    // Show a story card (beat = 'intro' | 'belt' | 'boss'); after runs when the player continues.
+    startStory(beat, after) {
+      this.storyBeat = beat;
+      this.storyAfter = after;
+      this.goto('story');
+    }
+
+    update_story() {
+      const delay = XG.cfg('story.inputDelayFrames', 30);
+      if (this.t > delay && this.confirm()) {
+        XG.audio.sfx('select');
+        const after = this.storyAfter;
+        this.storyAfter = null;
+        (after || (() => this.goto('title')))();
+      }
     }
 
     fightEnded(win) {
@@ -164,9 +251,17 @@
         else {
           this.stage++;
           const next = this.opps[this.stage];
-          if (!this.fromTest && next && next.isBoss && XG.hasTravelCutscene(this.player.id)) {
+          if (!this.fromTest && next && next.isBoss) {
+            // Beat 3: at Mom's door, the winner asks for a favor and Judy snaps (then the Tale of the Tape)
+            const toBossTape = () => this.startBoutTape();
+            const afterArrival = this.storyOn() ? () => this.startStory('boss', toBossTape) : toBossTape;
             // Punch-Out-style trip to Judy's house before the final bout
-            this.startTravelCutscene(this.player.id, () => { this.goto('vs'); XG.audio.sfx('bell1'); });
+            const trip = XG.hasTravelCutscene(this.player.id)
+              ? () => this.startTravelCutscene(this.player.id, afterArrival)
+              : afterArrival;
+            // Beat 2: the winner shows off the XMAS BELT, then heads to Mom's party
+            if (this.storyOn()) this.startStory('belt', trip);
+            else trip();
           } else { this.goto('vs'); XG.audio.sfx('bell1'); }
         }
       } else { this.overSel = 0; this.goto('gameover'); }
@@ -655,9 +750,164 @@
       XG.text(c, hint, 128, 208, '#cfd8ff', { align: 'center' }); }
     }
 
+    // ------------------------------------------------------------ story cards
+    newMoneyBill(y) {
+      return {
+        x: Math.random() * 256, y,
+        vx: (Math.random() - 0.5) * 0.3,
+        vy: 0.45 + Math.random() * 0.55,
+        phase: Math.random() * Math.PI * 2,
+        freq: 0.05 + Math.random() * 0.06,
+        amp: 0.35 + Math.random() * 0.5,
+        spin: XG.randInt(0, 2),
+        t: XG.randInt(0, 20)
+      };
+    }
+
+    candyBorder(c) {
+      for (let i = -16; i < 272; i += 8) {
+        const col = ((i / 8) & 1) ? '#d62828' : '#f4f4f4';
+        XG.rect(c, i + (this.t >> 2) % 8, 0, 4, 4, col);
+        XG.rect(c, i + (this.t >> 2) % 8, 220, 4, 4, col);
+      }
+      for (let y = 8; y < 216; y += 8) {
+        const col = ((y / 8) & 1) ? '#d62828' : '#f4f4f4';
+        XG.rect(c, 0, y, 4, 4, col);
+        XG.rect(c, 252, y, 4, 4, col);
+      }
+    }
+
+    // Config text -> array of lines. A list stays as written; a long string wraps at ~37 chars.
+    storyLines(path, fallback, maxChars) {
+      const v = XG.cfg(path, fallback);
+      const vars = { PLAYER: this.player ? this.player.name : '', WINNER: this.player ? this.player.name : '' };
+      if (Array.isArray(v)) return v.map((l) => XG.fill(l, vars));
+      return wrap(XG.fill(String(v || ''), vars), maxChars || 37);
+    }
+
+    storyPrompt(c) {
+      const delay = XG.cfg('story.inputDelayFrames', 30);
+      if (this.t > delay && blink(this.t, 28)) {
+        const msg = XG.isTouch ? XG.cfg('story.touchPrompt', 'TAP TO CONTINUE') : XG.cfg('story.prompt', 'PRESS ENTER TO CONTINUE');
+        // dark strip so the prompt stays readable on top of the candy-cane border
+        const w = XG.textWidth(msg, 1);
+        XG.rect(c, 128 - w / 2 - 4, 206, w + 8, 12, '#07071a');
+        XG.text(c, msg, 128, 208, '#fff', { align: 'center', outline: '#000' });
+      }
+    }
+
+    // text box with a white NES-style border
+    storyBox(c, x, y, w, h) {
+      XG.rect(c, x, y, w, h, '#fff');
+      XG.rect(c, x + 2, y + 2, w - 4, h - 4, '#000');
+    }
+
+    draw_story(c) {
+      if (this.storyBeat === 'boss') this.drawStoryBoss(c);
+      else if (this.storyBeat === 'belt') this.drawStoryBelt(c);
+      else this.drawStoryIntro(c);
+    }
+
+    // Beat 1: why the brothers are fighting
+    drawStoryIntro(c) {
+      XG.rect(c, 0, 0, 256, 224, '#07071a');
+      this.candyBorder(c);
+      this.snowfall(c);
+      fitText(c, XG.cfg('story.intro.title', 'CHRISTMAS EVE'), 128, 10, '#ff3030', 3, 240);
+      fitText(c, XG.cfg('story.intro.subtitle', 'PRE-PARTY BOXING TOURNAMENT'), 128, 36, '#ffd23f', 1, 240);
+
+      // the four brothers, left to right in roster order, with the belt in the middle below them
+      const bros = this.playable;
+      const w = 44, gap = 12, x0 = Math.round((256 - (bros.length * w + (bros.length - 1) * gap)) / 2);
+      bros.forEach((ch, i) => {
+        const x = x0 + i * (w + gap);
+        const bob = Math.round(Math.sin(this.t * 0.07 + i * 1.3) * 1);
+        framedFace(c, ch.id, 'portrait', x, 50 + bob, w / 64, ch === this.player ? '#4dff6a' : '#fff');
+        XG.text(c, ch.name, x + w / 2, 99, ch === this.player ? '#4dff6a' : '#fff', { align: 'center', outline: '#000' });
+      });
+      drawBelt(c, 128, 122, 1);
+
+      this.storyBox(c, 8, 138, 240, 66);
+      const lines = this.storyLines('story.intro.lines', [], 37).slice(0, 6);
+      lines.forEach((l, i) => XG.text(c, l, 128, 143 + i * 10, i === lines.length - 1 ? '#ffd23f' : '#fff', { align: 'center' }));
+      this.storyPrompt(c);
+    }
+
+    // Beat 2: the winner heads to Mom's party with the belt
+    drawStoryBelt(c) {
+      XG.rect(c, 0, 0, 256, 224, '#07071a');
+      this.candyBorder(c);
+      this.snowfall(c);
+      fitText(c, XG.cfg('story.belt.title', 'XMAS BELT CHAMPION!'), 128, 11, '#ffd23f', 2, 240);
+      const y = 38 + Math.round(Math.sin(this.t * 0.08) * 2);
+      framedFace(c, this.player.id, 'portrait', 96, y, 1, '#ffd23f');
+      drawBelt(c, 128, y + 74, 1);
+      XG.text(c, this.player.name, 128, y + 92, '#4dff6a', { align: 'center', outline: '#000' });
+
+      this.storyBox(c, 8, 146, 240, 58);
+      const lines = this.storyLines('story.belt.lines', [], 37).slice(0, 5);
+      lines.forEach((l, i) => XG.text(c, l, 128, 151 + i * 10, i < 2 ? '#fff' : '#cfd8ff', { align: 'center' }));
+      this.storyPrompt(c);
+    }
+
+    // Beat 3: at Mom's door, the winner shows the belt and asks for a favor; Judy snaps
+    drawStoryBoss(c) {
+      this.sky(c);
+      const house = XG.assets.sprites.judyHouse;
+      if (house) {
+        // Mom's house, dimmed so the portraits and speech boxes stand out
+        c.drawImage(house, 28, 8, 200, 141);
+        XG.rect(c, 0, 0, 256, 224, 'rgba(4,6,30,0.55)');
+      }
+      this.snowfall(c);
+      this.candyBorder(c);
+      fitText(c, XG.cfg('story.boss.title', "AT MOM'S HOUSE"), 128, 9, '#ffd23f', 2, 236);
+
+      const me = this.player;
+      const slide = Math.max(0, 20 - this.t);
+      const lx = 22 - slide * 3, rx = 170 + slide * 3;
+      framedFace(c, me.id, 'portrait', lx, 28, 1, '#4dff6a');
+      // Judy's "hit" portrait is her annoyed, fed-up face
+      const judyMad = XG.assets.faces.judy && XG.assets.faces.judy.portrait_hit;
+      if (judyMad) {
+        XG.rect(c, rx - 3, 25, 70, 70, '#ff5050');
+        XG.rect(c, rx - 2, 26, 68, 68, '#000');
+        c.drawImage(judyMad, rx, 28, 64, 64);
+      } else framedFace(c, 'judy', 'portrait', rx, 28, 1, '#ff5050');
+      drawBelt(c, lx + 32, 89, 0.7);
+      XG.text(c, 'VS', 128, 52 + Math.round(Math.sin(this.t * 0.15) * 2), '#ff3030', { scale: 3, align: 'center', outline: '#fff' });
+
+      // the winner's line
+      this.storyBox(c, 8, 108, 240, 44);
+      XG.rect(c, 46, 104, 2, 4, '#fff'); XG.rect(c, 42, 102, 2, 6, '#fff');   // tail up toward the player
+      const pl = this.storyLines('story.boss.playerLines.' + me.id, '', 37).slice(0, 4);
+      XG.text(c, me.name + ':', 14, 112, '#4dff6a');
+      pl.forEach((l, i) => XG.text(c, l, 14, 122 + i * 9, '#fff'));
+
+      // Judy snaps
+      this.storyBox(c, 8, 156, 240, 48);
+      XG.rect(c, 206, 152, 2, 4, '#fff'); XG.rect(c, 210, 150, 2, 6, '#fff');   // tail up toward Judy
+      const jl = this.storyLines('story.boss.judyLines.' + me.id, '', 37).slice(0, 4);
+      XG.text(c, 'JUDY:', 14, 160, '#ff7070');
+      jl.forEach((l, i) => XG.text(c, l, 14, 170 + i * 9, '#ffd23f'));
+      this.storyPrompt(c);
+    }
+
     // ---------------------------------------------------------------- champion
     update_champion() {
-      if (this.t % 3 === 0) this.confetti.push({ x: Math.random() * 256, y: -4, vy: 0.6 + Math.random() * 1.2, col: ['#ff3030', '#ffd23f', '#2fbf4f', '#4dd0ff', '#fff'][XG.randInt(0, 4)] });
+      const rain = XG.cfg('ending.moneyRain', true) !== false;
+      if (rain) {
+        if (this.t === 1) for (let i = 0; i < 14; i++) this.moneyBills.push(this.newMoneyBill(Math.random() * 230));
+        if (this.t % 4 === 0) this.moneyBills.push(this.newMoneyBill(-8));
+        this.moneyBills.forEach((b) => {
+          b.t++;
+          b.phase += b.freq;
+          b.x += b.vx + Math.sin(b.phase) * b.amp;
+          b.y += b.vy;
+        });
+        this.moneyBills = this.moneyBills.filter((b) => b.y < 232);
+      }
+      if (this.t % (rain ? 6 : 3) === 0) this.confetti.push({ x: Math.random() * 256, y: -4, vy: 0.6 + Math.random() * 1.2, col: ['#ff3030', '#ffd23f', '#2fbf4f', '#4dd0ff', '#fff'][XG.randInt(0, 4)] });
       this.confetti.forEach((p) => { p.y += p.vy; });
       this.confetti = this.confetti.filter((p) => p.y < 226);
       if (this.t > 90 && this.confirm()) {
@@ -672,13 +922,21 @@
     draw_champion(c) {
       this.sky(c); this.snowfall(c);
       this.confetti.forEach((p) => XG.rect(c, p.x, p.y, 3, 3, p.col));
+      // dollar bills flutter down behind the text, like confetti
+      this.moneyBills.forEach((b) => drawBill(c, b));
       XG.text(c, XG.cfg('ending.headline', 'CHAMPION!'), 128, 18, '#ffd23f', { scale: 4, align: 'center', outline: '#000' });
       const y = 70 + Math.round(Math.sin(this.t * 0.1) * 2);
       // the champion, shown as beat up as he was in the final bout
       const lf = this.lastFight && this.lastFight.playerId === this.player.id ? this.lastFight : null;
       framedFace(c, this.player.id, 'portrait', 96, y, 1, '#ffd23f', lf ? lf.player : 'clean');
       santaHat(c, 92, y - 12, 72);
-      fitText(c, XG.fill(XG.cfg('ending.speech', '{WINNER} BEAT THEM ALL!'), { WINNER: this.player.name }), 128, 150, '#fff', 1, 250);
+      if (!this.fromTest) {
+        // the XMAS BELT, held up under the champion's portrait
+        drawBelt(c, 128, y + 69, 0.8);
+        const own = String(XG.cfg('ending.payoffByFighter.' + this.player.id, '') || '').trim();
+        fitText(c, own || XG.cfg('ending.payoff', 'CHAMPION OF CHRISTMAS EVE!'), 128, 146, '#ffd23f', 1, 250);
+      }
+      fitText(c, XG.fill(XG.cfg('ending.speech', '{WINNER} BEAT THEM ALL!'), { WINNER: this.player.name }), 128, this.fromTest ? 150 : 157, '#fff', 1, 250);
       XG.text(c, XG.cfg('ending.subline', 'MERRY XMAS!'), 128, 168, '#ff3030', { scale: 3, align: 'center', outline: '#fff' });
       fitText(c, XG.cfg('ending.credits', ''), 128, 196, '#cfd8ff', 1, 250, 'center');
       if (this.t > 90 && blink(this.t, 28)) XG.text(c, XG.isTouch ? 'TAP TO RETURN' : 'PRESS ENTER', 128, 206, '#fff', { align: 'center', outline: '#000' });
