@@ -149,7 +149,7 @@ window.XG_CONFIG = {
     kevin: {
       rideSpeed: 3.65,        // scroll speed, px/frame (was 3.0; ~4.5s shorter trip)
       caption1: ["WE'RE LATE AGAIN!!", 'WATCH THE SOCCER BALLS!'],
-      captionMid: ['HIT ANOTHER POTHOLE!!', 'THERE GO MORE BALLS!'],
+      captionMid: ['HIT A POTHOLE! TRUCK BROKE!', 'THERE GO MORE BALLS!'],
       caption2: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!']
     },
     freePlayButton: 'TRAVEL CUTSCENE'
@@ -336,12 +336,68 @@ window.XG_CONFIG = {
     touchHint: 'TAP REMATCH OR TITLE'
   },
 
+  /* ---------- Circuit Mode story screens ----------
+     Three short story cards in Circuit Mode only (Free Play never shows them):
+       intro: after picking your fighter, before Bout 1.
+       belt:  after beating the 3 brothers, before the trip to Judy's house.
+       boss:  after arriving at Judy's house, before the Final Boss fight.
+     Preview any card: ?story=intro  ?story=belt  ?story=boss&p=kevin  ?story=win
+     (add &p=eric / jeff / jeremy / kevin to pick the player, and &touch=1 for phones).
+     Text lines can be one string or a list of lines (each list item = one line).
+     boss.playerLines and boss.judyLines can be keyed by player id (eric, jeff, jeremy, kevin). */
+  story: {
+    enabled: true,
+    inputDelayFrames: 30,          // ignore presses for this long (~0.5 s) so a held Enter can't skip a card
+    prompt: 'PRESS ENTER TO CONTINUE',
+    touchPrompt: 'TAP TO CONTINUE',
+    intro: {
+      title: 'CHRISTMAS EVE',
+      subtitle: "PRE-PARTY BOXING TOURNAMENT",
+      lines: [
+        "IT'S CHRISTMAS EVE, RIGHT BEFORE",
+        "THE FAMILY PARTY AT MOM'S HOUSE.",
+        'THE FOUR BROTHERS THROW A PRE-PARTY',
+        'BOXING TOURNAMENT FOR BRAGGING',
+        'RIGHTS AND THE XMAS BELT!'
+      ]
+    },
+    belt: {
+      title: 'XMAS BELT CHAMPION!',
+      lines: [
+        '{PLAYER} BEAT THE BROTHERS',
+        'AND WON THE XMAS BELT!',
+        "TIME TO HEAD TO MOM'S CHRISTMAS",
+        'PARTY AND SHOW IT OFF...'
+      ]
+    },
+    boss: {
+      title: "AT MOM'S HOUSE",
+      playerLines: {
+        jeff: '"CHECK OUT MY BELT, MOM! OH... AND MY TRUCK\'S BROKEN!"',
+        jeremy: '"CHECK OUT MY BELT, MOM! OH... AND MY TRUCK\'S BROKEN!"',
+        kevin: '"CHECK OUT MY BELT, MOM! HIT A POTHOLE - MY TRUCK\'S BROKEN!"',
+        eric: '"CHECK OUT MY BELT, MOM! NEED YOU TO BABYSIT 4 KIDS & 2 DOGS!"'
+      },
+      judyLines: {
+        jeff: '"NOT ANOTHER BROKEN TRUCK ON CHRISTMAS EVE! PUT ON THE GLOVES!"',
+        jeremy: '"NOT ANOTHER BROKEN TRUCK ON CHRISTMAS EVE! PUT ON THE GLOVES!"',
+        kevin: '"NOT ANOTHER BROKEN TRUCK ON CHRISTMAS EVE! PUT ON THE GLOVES!"',
+        eric: '"4 KIDS AND 2 DOGS BEFORE MY PARTY?! PUT ON THE GLOVES!"'
+      }
+    }
+  },
+
   /* ---------- Championship / ending screen ---------- */
   ending: {
     headline: 'CHAMPION!',
     speech: '{WINNER} BEAT THEM ALL!',
     subline: 'MERRY XMAS!',
-    credits: 'SANTA CLAUS, REFEREE - THANKS FOR PLAYING'   // keep under ~40 characters
+    credits: 'SANTA CLAUS, REFEREE - THANKS FOR PLAYING',  // keep under ~40 characters
+    payoff: 'CHAMPION OF CHRISTMAS EVE!',   // gold line under the winner's portrait (Circuit Mode)
+    payoffByFighter: {                      // optional per-winner victory note; leave '' to use payoff
+      eric: '', jeff: '', jeremy: '', kevin: ''
+    },
+    moneyRain: true          // dollar bills rain down like confetti on the championship screen
   }
 };
 
