@@ -198,6 +198,56 @@
     return v > 0 ? v : [16, 26][n === 1 ? 0 : 1];
   }
 
+  /* ---------------------------------------------------------------------
+     No-repeat picker for sayings shown during a match (crowd signs, between-round lines).
+     Hands out every item once, in random order, before any item comes round again.
+     When the pool runs out it reshuffles, and the first pick of the new shuffle is
+     never the same as the last pick (when the pool has more than one item).
+     One picker per pool, kept on the Fight, so a new match starts with fresh pools.
+     --------------------------------------------------------------------- */
+  function createNoRepeatPicker(items) {
+    const pool = [];
+    (Array.isArray(items) ? items : [items]).forEach((it) => {
+      if (it != null && String(it).trim() !== '' && !pool.includes(it)) pool.push(it);
+    });
+    let bag = [], last;
+    function reshuffle() {
+      bag = pool.slice();
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      // the next pick comes off the end of the bag
+      if (bag.length > 1 && bag[bag.length - 1] === last) [bag[bag.length - 1], bag[0]] = [bag[0], bag[bag.length - 1]];
+    }
+    return {
+      size: pool.length,
+      has: (item) => pool.includes(item),
+      // Take the given item out of the bag if it is still unused, otherwise null.
+      take(item) {
+        const i = bag.indexOf(item);
+        if (i < 0) return null;
+        bag.splice(i, 1);
+        last = item;
+        return item;
+      },
+      next() {
+        if (!pool.length) return '';
+        if (!bag.length) reshuffle();
+        last = bag.pop();
+        return last;
+      },
+      // Prefer a fitting item while it is still unused; otherwise take any unused item.
+      nextPreferring(item) {
+        if (!bag.length && pool.length) reshuffle();
+        // never hand back the last pick straight away while another unused item is left
+        if (item === last && bag.some((b) => b !== last)) return this.next();
+        const taken = this.take(item);
+        return taken !== null ? taken : this.next();
+      }
+    };
+  }
+
   class Fight {
     constructor(game, pch, och, stage, total) {
       this.game = game; this.stage = stage; this.total = total;
@@ -217,6 +267,7 @@
       this.pPts = 0; this.oPts = 0; this.pDowns = 0; this.oDowns = 0;
       this.paused = false; this.result = null; this.done = false;
       this.gags = null;   // ringside crowd gags for the current round (see resetCrowdGags)
+      this.sayings = {};  // no-repeat saying pools for this match (see sayingPicker)
       this.count = 0; this.countT = 0; this.riseAt = 0; this.getup = 0; this.getupNeed = 0; this.lagO = 1; this.lagP = 1;
       XG.audio.music('fight');
     }
@@ -617,10 +668,10 @@
       // alternate sides when we can, so the crowd doesn't always cheer from the same corner
       if (g.lastSide) { const other = pool.filter((s) => s.side !== g.lastSide); if (other.length) pool = other; }
       const pick = pool[Math.floor(Math.random() * pool.length)];
-      const who = Math.random() < 0.5 ? this.player.ch.name : this.opp.ch.name;
+      const text = this.nextSignText();   // no repeated sign text within the match until both have shown
       const colors = this.gagCfg('signs.colors', ['#d62828']);
       g.sign = {
-        text: String(this.gagCfg('signs.format', 'GO {NAME}!')).replace('{NAME}', who),
+        text,
         seat: pick.i,
         color: colors[Math.floor(Math.random() * colors.length)],
         t: 0,
@@ -943,13 +994,36 @@
       return byPlayer > byOpp ? 'player' : 'opp';
     }
 
+    // No-repeat pool for this match, created on first use (a new Fight = a new match = fresh pools).
+    sayingPicker(key, items) {
+      if (!this.sayings[key]) this.sayings[key] = createNoRepeatPicker(items);
+      return this.sayings[key];
+    }
+
+    // Cheering sign text: "GO <PLAYER>!" and "GO <OPPONENT>!" take turns in random order,
+    // so the same sign never shows twice in a row while the match lasts.
+    nextSignText() {
+      const format = String(this.gagCfg('signs.format', 'GO {NAME}!'));
+      const texts = [this.player.ch.name, this.opp.ch.name].map((n) => format.replace('{NAME}', n));
+      return this.sayingPicker('signs', texts).next();
+    }
+
     // untouched = no knockdowns and less than untouchedMax damage taken (share of max HP).
     betweenLine(ch, state, untouched) {
-      if (state === 'winning' && untouched) {
-        return XG.cfg('fighters.' + ch.id + '.betweenUntouched', XG.cfg('betweenRounds.defaults.untouched', ''));
-      }
-      const key = state === 'winning' ? 'betweenWinning' : state === 'losing' ? 'betweenLosing' : 'betweenTied';
-      return XG.cfg('fighters.' + ch.id + '.' + key, XG.cfg('betweenRounds.defaults.' + state, ''));
+      const line = (key, fallbackKey) => XG.cfg('fighters.' + ch.id + '.' + key, XG.cfg('betweenRounds.defaults.' + fallbackKey, ''));
+      const winning = line('betweenWinning', 'winning');
+      let preferred = state === 'winning' ? winning : state === 'losing' ? line('betweenLosing', 'losing') : line('betweenTied', 'tied');
+      if (state === 'winning' && untouched) preferred = line('betweenUntouched', 'untouched');
+
+      // Don't repeat a fighter's line within a match: keep the fitting line while it is unused,
+      // otherwise use another of his unused between-round lines (a plain "winning" brag may
+      // stand in for the untouched one). Once all are used, lines come round again.
+      const picker = this.sayingPicker('between.' + ch.id, [
+        line('betweenUntouched', 'untouched'), winning, line('betweenTied', 'tied'), line('betweenLosing', 'losing')
+      ]);
+      if (picker.has(preferred)) return picker.nextPreferring(preferred);
+      if (preferred !== winning && picker.has(winning)) return picker.nextPreferring(winning);
+      return picker.next();
     }
 
     // Full cut screen between rounds, styled like the Tale of the Tape.
@@ -1014,8 +1088,16 @@
       const untouchedMax = Number(XG.cfg('betweenRounds.untouchedMax', 0.15));
       const pUntouched = this.pDownsTotal === 0 && this.pDmgTaken / P.maxHp < untouchedMax;
       const oUntouched = this.oDownsTotal === 0 && this.oDmgTaken / O.maxHp < untouchedMax;
-      if (this.modeT > 10) box(120, me, this.betweenLine(me, myState, pUntouched), '#4dff6a');
-      if (this.modeT > 25) box(162, opp, this.betweenLine(opp, oppState, oUntouched), '#ff8080');
+      // Pick each fighter's line once per between-round screen (this runs every frame while it is shown).
+      if (!this.betweenLines || this.betweenLines.round !== this.round) {
+        this.betweenLines = {
+          round: this.round,
+          me: this.betweenLine(me, myState, pUntouched),
+          opp: this.betweenLine(opp, oppState, oUntouched)
+        };
+      }
+      if (this.modeT > 10) box(120, me, this.betweenLines.me, '#4dff6a');
+      if (this.modeT > 25) box(162, opp, this.betweenLines.opp, '#ff8080');
 
       if (!last && this.modeT > XG.cfg('betweenRounds.inputDelayFrames', 55) && Math.floor(this.modeT / 28) % 2 === 0) {
         const prompt = XG.isTouch ? XG.cfg('betweenRounds.touchPrompt', 'TAP FOR ROUND {NEXT}') : XG.cfg('betweenRounds.prompt', 'PRESS ENTER FOR ROUND {NEXT}');
