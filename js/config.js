@@ -197,7 +197,7 @@ window.XG_CONFIG = {
       specialCallout: 'KING\'S HAYMAKER!'
     },
     jeff: {
-      name: 'JEFF', nickname: 'JOE COOL',
+      name: 'JEFF', nickname: 'SOTY',
       hometown: 'COVENTRY, RI', height: "5'8\"", weight: '155 LBS', age: '40', record: '21-5',
       introQuote: 'DO YOU REALLY THINK YOU HAVE A SHOT?',
       winQuote: 'I WIN. AGAIN.',
