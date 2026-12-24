@@ -111,7 +111,8 @@
       this.moneyBills = [];
       this.secretTaps = [];
       this.testMe = 0;
-      this.testOpp = Math.max(0, this.roster.findIndex((c) => c.isBoss));
+      // Default Free Play opponent to the first non-boss brother (not YOU) so Judy stays last and unspoiled
+      this.testOpp = Math.max(0, this.roster.findIndex((c) => !c.isBoss && c !== this.playable[0]));
       this.testRow = 0;
       this.testSkipTape = false;
       this.testReturnScene = 'title';

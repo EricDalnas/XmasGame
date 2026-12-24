@@ -829,7 +829,6 @@
 
       XG.text(c, O.ch.name, 222, 3, '#fff', { align: 'right' });
       bar(c, 158, 13, 64, 7, Math.max(0, O.hp) / O.maxHp, '#e8202a', true, true, this.lagO);
-      XG.text(c, 'FIGHT ' + (this.stage + 1) + '/' + this.total, 222, 23, '#8a8aa0', { align: 'right' });
 
       XG.text(c, 'ROUND ' + this.round, 128, 3, '#ffd23f', { align: 'center' });
       const m = Math.floor(this.clock / 60), s = this.clock % 60;
