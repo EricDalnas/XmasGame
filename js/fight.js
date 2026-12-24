@@ -927,6 +927,19 @@
     }
 
 
+    // Opponent's reaction quote on the result screen: a wide NES-style dialogue box
+    // (white border, dark navy fill) low on the mat, below Santa's speech bubble and
+    // above the continue prompt, so it reads cleanly over the fighters and crowd.
+    // Santa is redrawn on top afterwards, so the text stays left of him.
+    drawResultQuote(c, text) {
+      const lines = wrapText(text, 32).slice(0, 3);
+      const x = 6, y = 168, w = 244, h = 8 + lines.length * 9;
+      XG.rect(c, x, y, w, h, '#fff');
+      XG.rect(c, x + 2, y + 2, w - 4, h - 4, '#10103a');
+      lines.forEach((l, i) => XG.text(c, l, x + 7, y + 5 + i * 9, '#ffd23f'));
+      this.drawSanta(c);
+    }
+
     drawBanner(c) {
       const o = { align: 'center', outline: '#000' };
       const P = this.player;
@@ -956,10 +969,7 @@
         // the opponent's reaction quote
         const O = this.opp.ch;
         const q = r.win ? XG.cfg('fighters.' + O.id + '.loseQuote', '') : XG.cfg('fighters.' + O.id + '.winQuote', '');
-        if (q && this.modeT > 40) {
-          // kept on the left so it never runs into Santa's speech bubble
-          wrapText(O.name + ': "' + q + '"', 30).slice(0, 3).forEach((l, i) => XG.text(c, l, 8, 148 + i * 9, '#ffd23f', { outline: '#000' }));
-        }
+        if (q && this.modeT > 40) this.drawResultQuote(c, O.name + ': "' + q + '"');
         if (this.modeT > XG.cfg('result.inputDelayFrames', 76) && Math.floor(this.modeT / 28) % 2 === 0) {
           const prompt = XG.isTouch ? XG.cfg('result.touchPrompt', 'TAP TO CONTINUE') : XG.cfg('result.prompt', 'PRESS ENTER OR CLICK TO CONTINUE');
           XG.text(c, prompt, 128, 207, '#fff', { align: 'center', outline: '#000' });
