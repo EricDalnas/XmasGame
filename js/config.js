@@ -126,8 +126,8 @@ window.XG_CONFIG = {
       skipAfterFrames: 90,    // Enter/tap skips ahead to the arrival after this long
       finalDelayFrames: 60,   // the arrival shot ignores presses for this long (anti-mash)
       caption1: ["TRUCK'S SMASHED...", "TIME TO BLADE TO MOM'S!"],
-      caption2: 'NOTHING STOPS JOE COOL...',
-      captionMid: 'ROLLING DEEP THROUGH THE SNOW!',
+      caption2: 'I HAVEN\'T HAD A FREE DAY ALL MONTH, NOW THIS...',
+      captionMid: 'HEY LOOK AT ME!',
       caption3: ["MADE IT TO MOM'S!", 'TIME FOR THE MAIN EVENT!'],
       prompt: 'PRESS ENTER TO CONTINUE',
       touchPrompt: 'TAP TO CONTINUE',
