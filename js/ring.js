@@ -131,8 +131,36 @@
     return cv;
   };
 
+  // How far (px, 0 or negative) a family spectator is bobbing this frame: cheering hops or a gentle sway.
+  function seatBob(frame, excited, phase) {
+    if (excited) return -(((Math.floor(frame / 4) + phase) % 2) ? 2 : 0);
+    return ((Math.floor(frame / 36) + phase) % 6 === 0) ? -1 : 0;
+  }
+
+  const DAD_IDX = 11;   // Eric's Dad: glasses, gray beard, red-and-white plaid (right front row)
+
+  // Where a family spectator is drawn this frame: { cx, top, bottom, w, h, bob }.
+  function seatPos(seat, frame, cheer) {
+    const bob = seatBob(frame, (cheer || 0) > 0, seat.phase);
+    return { cx: seat.cx, top: seat.bottomY - seat.h + bob, bottom: seat.bottomY + bob, w: seat.w, h: seat.h, bob };
+  }
+
+  XG.familyDadPos = function (frame, cheer) {
+    return seatPos(FAMILY_SEATS.find((s) => s.idx === DAD_IDX), frame, cheer);
+  };
+
+  // Seats that can hold up a cheering sign: the family, except Dad (he has his own cupcake gag)
+  // and the pitbull (no hands). side is 'L' or 'R'.
+  XG.familySignSeats = function () {
+    return FAMILY_SEATS
+      .map((s, i) => ({ i, idx: s.idx, side: s.cx < 128 ? 'L' : 'R' }))
+      .filter((s) => s.idx !== DAD_IDX && s.idx !== 10);
+  };
+
   // Twinkling garland, camera flashes, live cheering family spectators, and foreground ring ropes/floor.
-  XG.drawRingLive = function (c, frame, flashes, cheer) {
+  // behindRopes (optional): draws crowd gags (cheering signs, Dad's cupcake) after the family
+  // spectators but before the ring ropes/floor, so the ropes pass in front of them.
+  XG.drawRingLive = function (c, frame, flashes, cheer, behindRopes) {
     for (let x = 0; x < 256; x += 3) {
       const y = 36 + Math.round(Math.sin(x * 0.06) * 3) + ((x / 3) % 2 ? 1 : 0);
       XG.rect(c, x, y, 3, 1, '#0b3a14');
@@ -151,13 +179,7 @@
       const excited = (cheer || 0) > 0;
       for (let i = 0; i < FAMILY_SEATS.length; i++) {
         const s = FAMILY_SEATS[i];
-        let bob = 0;
-        if (excited) {
-          bob = -(((Math.floor(frame / 4) + s.phase) % 2) ? 2 : 0);
-        } else {
-          // Gentle staggered ringside sway
-          bob = ((Math.floor(frame / 36) + s.phase) % 6 === 0) ? -1 : 0;
-        }
+        const bob = seatBob(frame, excited, s.phase);
         const dx = Math.round(s.cx - s.w / 2);
         const dy = Math.round(s.bottomY - s.h + bob);
         c.drawImage(sheet, s.idx * CELL_W, 0, CELL_W, CELL_H, dx, dy, s.w, s.h);
@@ -165,6 +187,116 @@
       c.imageSmoothingEnabled = prev;
     }
 
+    if (behindRopes) behindRopes(c);
     if (XG.ringFrontCanvas) c.drawImage(XG.ringFrontCanvas, 0, 0);
+  };
+  // ---------------------------------------------------------------------------------------------
+  // Ringside crowd gags (see crowdGags in js/config.js and the gag logic in js/fight.js).
+  // fight.js draws both through drawRingLive's behindRopes hook, after the family spectators
+  // but BEFORE the ring ropes, so the top rope passes in front of Dad's cupcake and the
+  // sign posts (they belong to the crowd, not the ring).
+
+  // Retro cardboard cheering sign held up over a spectator, e.g. "GO ERIC!".
+  // sign: { text, seat (index into FAMILY_SEATS), color, t, dur }
+  XG.drawCrowdSign = function (c, sign, frame, cheer) {
+    const pos = seatPos(FAMILY_SEATS[sign.seat], frame, cheer);
+    const text = String(sign.text).toUpperCase();
+    const tw = XG.textWidth(text, 1);
+    const w = tw + 7, h = 12;                  // 1px outline + 2px card padding around the 7px glyphs
+    const left = pos.cx < 128;
+    // Tuck the sign against its side of the screen so it stays clear of the opponent in the middle.
+    let x = left ? Math.max(1, Math.min(pos.cx - Math.round(w / 2), 92 - w)) : Math.min(255 - w, Math.max(pos.cx - Math.round(w / 2), 164));
+    x = Math.round(x);
+    // Pop up quickly over the first 8 frames, drop away over the last 8.
+    const rise = Math.min(1, sign.t / 8, (sign.dur - sign.t) / 8);
+    // High in the crowd, above the back family row's heads (top ~62) and below the garland / HUD.
+    const y = 45 + Math.round((1 - Math.max(0, rise)) * 12);
+    const sway = ((Math.floor(frame / 20) + sign.seat) % 4 === 1) ? 1 : 0;   // tiny handheld wobble
+
+    // sign post runs all the way down to the bottom of the spectator's row, so it never looks
+    // like it's floating (front-row posts disappear behind the top rope on the way down)
+    // keep the post under the sign even when the sign is tucked toward the screen edge
+    const sx = Math.max(x + 3, Math.min(x + w - 4, Math.round(pos.cx)));
+    XG.rect(c, sx - 1, y + h - 1, 3, Math.max(0, pos.bottom - (y + h - 1)), '#3a2412');
+    XG.rect(c, sx, y + h - 1, 1, Math.max(0, pos.bottom - (y + h - 1)), '#8a5a30');
+
+    const yy = y + sway;
+    XG.rect(c, x, yy, w, h, '#2a1a0c');                 // dark outline
+    XG.rect(c, x + 1, yy + 1, w - 2, h - 2, '#f6efdc');  // cardboard
+    XG.rect(c, x + 1, yy + h - 2, w - 2, 1, '#d8ccb0');  // shaded bottom edge
+    XG.rect(c, x + 2, yy + 1, w - 4, 1, '#fffaf0');      // lit top edge
+    XG.text(c, text, x + Math.round((w - tw) / 2), yy + 3, sign.color || '#d62828');
+  };
+
+  // Pixel-art cupcake, 13 x 16. F = frosting, B = bare cake top, W = wrapper.
+  const CUPCAKE_FROSTED = [
+    '......K......',
+    '.....KRK.....',
+    '.....KRK.....',
+    '....KFFFK....',
+    '...KFFFFFK...',
+    '..KFFFFFFFK..',
+    '.KFWFFFFFFFK.',
+    '.KFFFFFFFFFFK',
+    'KFFFFFFFFFFFK',
+    'KFwFFwFFwFFFK',
+    '.KKKKKKKKKKK.',
+    '.KWRWRWRWRWK.',
+    '.KRWRWRWRWRK.',
+    '..KWRWRWRWK..',
+    '..KRWRWRWRK..',
+    '...KKKKKKK...'
+  ];
+  const CUPCAKE_BARE = [
+    '.............',
+    '.............',
+    '.............',
+    '.............',
+    '.............',
+    '.............',
+    '...KKKKKKK...',
+    '..KBBbBBBBK..',
+    '.KBBBBBbBBBK.',
+    '.KbBBBBBBBbK.',
+    '.KKKKKKKKKKK.',
+    '.KWRWRWRWRWK.',
+    '.KRWRWRWRWRK.',
+    '..KWRWRWRWK..',
+    '..KRWRWRWRK..',
+    '...KKKKKKK...'
+  ];
+  const CUPCAKE_PAL = {
+    K: '#1a0c10', R: '#e8202a', F: '#ff8fc4', f: '#ffd1e8', W: '#f7e3b8',
+    B: '#d69a55', b: '#a86a34'
+  };
+  // wrapper stripes: cream / red so the fluted cup reads as a cupcake wrapper
+  CUPCAKE_PAL.w = '#ffd1e8';
+
+  // cup: { state: 'frosted' | 'poof' | 'bare', poofT, poofDur }
+  XG.drawDadCupcake = function (c, cup, frame, cheer) {
+    const dad = XG.familyDadPos(frame, cheer);
+    const CW = 13, CH = 16;
+    // Held up in front of Dad, centred on him; drawn behind the top rope, which crosses the wrapper.
+    const x = Math.round(dad.cx - CW / 2);
+    const y = Math.round(dad.top + 7);
+    const rows = cup.state === 'frosted' ? CUPCAKE_FROSTED : CUPCAKE_BARE;
+    // little pop when it first appears
+    XG.sprite(c, rows, CUPCAKE_PAL, x, y, 1);
+    if (cup.state === 'frosted') {
+      // sprinkle dots on the frosting
+      XG.rect(c, x + 4, y + 6, 1, 1, '#4dd0ff');
+      XG.rect(c, x + 8, y + 5, 1, 1, '#ffe14d');
+      XG.rect(c, x + 9, y + 8, 1, 1, '#5ad15a');
+    }
+    if (cup.state === 'poof') {
+      // frosting crumbs / sparkle flying off
+      const k = cup.poofT;
+      const bits = [[-3, -2], [3, -3], [0, -5], [-5, 1], [5, 0], [2, -1]];
+      bits.forEach(([bx, by], i) => {
+        const px = x + 6 + bx + Math.round(bx * k / 6);
+        const py = y + 7 + by - Math.round(k / 4) + (i % 2);
+        XG.rect(c, px, py, 1, 1, i % 2 ? '#ffffff' : '#ff8fc4');
+      });
+    }
   };
 })();

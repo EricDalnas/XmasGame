@@ -216,6 +216,7 @@
       this.fx = []; this.pops = []; this.flashes = []; this.crowdCheer = 0; this.bills = []; this.shake = 0; this.hitstop = 0;
       this.pPts = 0; this.oPts = 0; this.pDowns = 0; this.oDowns = 0;
       this.paused = false; this.result = null; this.done = false;
+      this.gags = null;   // ringside crowd gags for the current round (see resetCrowdGags)
       this.count = 0; this.countT = 0; this.riseAt = 0; this.getup = 0; this.getupNeed = 0; this.lagO = 1; this.lagP = 1;
       XG.audio.music('fight');
     }
@@ -302,6 +303,7 @@
         case 'fight':
           P.update(this, true);
           O.update(this);
+          this.updateCrowdGags();
           if (++this.clockT >= 60) { // 60 frames = 1 real second
             this.clockT = 0;
             if (--this.clock <= 0) { this.clock = 0; this.setMode('roundEnd'); XG.audio.sfx('bell'); }
@@ -544,6 +546,101 @@
       if (opp.ch.cashOnHit) this.spawnBills(128, 108, 22, true);
     }
 
+    // ------------------------------------------------------------------ ringside crowd gags
+    // Two random crowd extras, tuned in crowdGags in js/config.js:
+    //  - Cheering signs: now and then one family spectator holds up "GO <NAME>!" for ~10 s,
+    //    then a random pause, then another spectator (only ever one sign at a time).
+    //  - Dad's cupcake: at the start of each round a 50% roll decides if Dad (glasses, red plaid,
+    //    right front row) brings out a frosted cupcake at a random moment. After ~10 s the
+    //    frosting disappears and the bare cupcake stays with him until the round ends.
+    // The gag clock counts frames of active fighting in this round, so it pauses with the game
+    // and during knockdown counts.
+
+    gagCfg(path, fallback) { return XG.cfg('crowdGags.' + path, fallback); }
+
+    // Random whole number of frames between a [min, max] seconds pair from the config.
+    gagRandFrames(path, fallback) {
+      const r = this.gagCfg(path, fallback);
+      const lo = Array.isArray(r) ? Number(r[0]) : Number(r);
+      const hi = Array.isArray(r) ? Number(r[1]) : Number(r);
+      const a = Math.round(Math.min(lo, hi) * 60), b = Math.round(Math.max(lo, hi) * 60);
+      return a + Math.floor(Math.random() * (b - a + 1));
+    }
+
+    resetCrowdGags() {
+      const cakeOn = this.gagCfg('dadCupcake.enabled', true) &&
+        Math.random() < Number(this.gagCfg('dadCupcake.chance', 0.5));
+      this.gags = {
+        round: this.round,
+        t: 0,                                   // active-fight frames this round
+        sign: null,                             // { text, seat, color, t, dur } while a sign is up
+        nextSignAt: this.gagRandFrames('signs.firstDelaySeconds', [2, 6]),
+        lastSeat: -1,
+        cakeRolled: cakeOn,                     // did this round win the 50% cupcake roll?
+        cakeAt: cakeOn ? this.gagRandFrames('dadCupcake.startSeconds', [3, 28]) : Infinity,
+        cake: null                              // 'frosted' | 'poof' | 'bare' once it appears
+      };
+    }
+
+    updateCrowdGags() {
+      if (!this.gags || this.gags.round !== this.round) this.resetCrowdGags();   // fresh roll every round
+      const g = this.gags;
+      g.t++;
+
+      // cheering signs
+      if (this.gagCfg('signs.enabled', true)) {
+        if (g.sign) {
+          g.sign.t++;
+          if (g.sign.t >= g.sign.dur) {
+            g.sign = null;
+            g.nextSignAt = g.t + this.gagRandFrames('signs.pauseSeconds', [4, 9]);
+          }
+        } else if (g.t >= g.nextSignAt) {
+          this.raiseCrowdSign();
+        }
+      }
+
+      // Dad's cupcake
+      if (g.cakeRolled) {
+        const frost = Math.round(Number(this.gagCfg('dadCupcake.frostingSeconds', 10)) * 60);
+        const poof = Math.max(1, Math.round(Number(this.gagCfg('dadCupcake.poofSeconds', 0.3)) * 60));
+        if (!g.cake && g.t >= g.cakeAt) { g.cake = 'frosted'; g.cakeShownAt = g.t; }
+        if (g.cake === 'frosted' && g.t >= g.cakeShownAt + frost) { g.cake = 'poof'; g.poofAt = g.t; }
+        if (g.cake === 'poof' && g.t >= g.poofAt + poof) g.cake = 'bare';
+      }
+    }
+
+    raiseCrowdSign() {
+      const g = this.gags;
+      const seats = XG.familySignSeats();
+      let pool = seats.filter((s) => s.i !== g.lastSeat);
+      // alternate sides when we can, so the crowd doesn't always cheer from the same corner
+      if (g.lastSide) { const other = pool.filter((s) => s.side !== g.lastSide); if (other.length) pool = other; }
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const who = Math.random() < 0.5 ? this.player.ch.name : this.opp.ch.name;
+      const colors = this.gagCfg('signs.colors', ['#d62828']);
+      g.sign = {
+        text: String(this.gagCfg('signs.format', 'GO {NAME}!')).replace('{NAME}', who),
+        seat: pick.i,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        t: 0,
+        dur: Math.max(16, Math.round(Number(this.gagCfg('signs.durationSeconds', 10)) * 60))
+      };
+      g.lastSeat = pick.i; g.lastSide = pick.side;
+    }
+
+    drawCrowdGags(ctx) {
+      const g = this.gags;
+      if (!g || g.round !== this.round) return;
+      // only while the ring is on screen and the round is being fought / counted / finished
+      if (this.mode !== 'fight' && this.mode !== 'countO' && this.mode !== 'countP' && this.mode !== 'result') return;
+      if (g.sign && this.mode !== 'result') XG.drawCrowdSign(ctx, g.sign, this.frame, this.crowdCheer);
+      if (g.cake) {
+        const poofDur = Math.max(1, Math.round(Number(this.gagCfg('dadCupcake.poofSeconds', 0.3)) * 60));
+        XG.drawDadCupcake(ctx, { state: g.cake, poofT: g.cake === 'poof' ? g.t - g.poofAt : 0, poofDur }, this.frame, this.crowdCheer);
+      }
+    }
+
     // ----------------------------------------------------------------------------------------- draw
 
     draw(ctx) {
@@ -553,7 +650,8 @@
       ctx.save();
       if (this.shake > 0) ctx.translate(this.frame % 2 ? Math.min(3, this.shake) : -Math.min(3, this.shake), 0);
       ctx.drawImage(XG.ringCanvas, 0, 0);
-      XG.drawRingLive(ctx, this.frame, this.flashes, this.crowdCheer);
+      // crowd gags go in behind the ring ropes (see drawRingLive in js/ring.js)
+      XG.drawRingLive(ctx, this.frame, this.flashes, this.crowdCheer, (c) => this.drawCrowdGags(c));
 
       this.layerO.c.clearRect(0, 0, XG.W, XG.H);
       O.draw(this.layerO.c);
