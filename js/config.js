@@ -128,7 +128,7 @@ window.XG_CONFIG = {
       caption1: ["TRUCK'S SMASHED...", "TIME TO BLADE TO MOM'S!"],
       caption2: 'NOTHING STOPS JOE COOL...',
       captionMid: 'ROLLING DEEP THROUGH THE SNOW!',
-      caption3: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!'],
+      caption3: ["MADE IT TO MOM'S!", 'TIME FOR THE MAIN EVENT!'],
       prompt: 'PRESS ENTER TO CONTINUE',
       touchPrompt: 'TAP TO CONTINUE',
       freePlayButton: 'JEFF CUTSCENE'
@@ -137,7 +137,7 @@ window.XG_CONFIG = {
       rideSpeed: 1.75,        // scroll speed, px/frame (was 1.5; ~4.3s shorter trip)
       caption1: ['PLOW TRUCK OVERHEATED...', 'THE WALL PULLS IT HIMSELF!'],
       captionMid: ['SNOW PLOW + 3 GIRLS...', 'NO PROBLEM FOR THE WALL!'],
-      caption2: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!']
+      caption2: ["MADE IT TO MOM'S!", 'TIME FOR THE MAIN EVENT!']
     },
     eric: {
       rideSpeed: 2.9,         // scroll speed, px/frame (was 2.4; ~4.5s shorter trip)
@@ -151,7 +151,7 @@ window.XG_CONFIG = {
       rideSpeed: 3.65,        // scroll speed, px/frame (was 3.0; ~4.5s shorter trip)
       caption1: ["WE'RE LATE AGAIN!!", 'WATCH THE SOCCER BALLS!'],
       captionMid: ['HIT A POTHOLE! TRUCK BROKE!', 'THERE GO MORE BALLS!'],
-      caption2: ["MADE IT TO JUDY'S!", 'TIME FOR THE MAIN EVENT!']
+      caption2: ["MADE IT TO MOM'S!", 'TIME FOR THE MAIN EVENT!']
     },
     freePlayButton: 'TRAVEL CUTSCENE'
   },
@@ -201,7 +201,7 @@ window.XG_CONFIG = {
       hometown: 'COVENTRY, RI', height: "5'8\"", weight: '155 LBS', age: '40', record: '21-5',
       introQuote: 'DO YOU REALLY THINK YOU HAVE A SHOT?',
       winQuote: 'I WIN. AGAIN.',
-      betweenWinning: 'FEELING MINTY FRESH OVER HERE!',
+      betweenWinning: 'I WIN AT EVERYTHING!',
       betweenLosing: 'OW. OK. TIME FOR A COMEBACK.',
       betweenTied: 'NECK AND NECK. BRING IT.',
       betweenUntouched: 'COOL AS A CANDY CANE. NOT A SCRATCH!',
@@ -242,7 +242,7 @@ window.XG_CONFIG = {
       introQuotes: {
         eric: "YOU'RE SPECIAL... TO ME.",
         jeff: 'I ALWAYS WANTED A GIRL.',
-        jeremy: 'TIME FOR YOUR XMAS WITHDRAWAL... IF YOU CAN EARN IT!',
+        jeremy: 'TIME FOR YOUR XMAS BONUS... IF YOU CAN EARN IT!',
         kevin: "DON'T LOOK AT ME WITH THOSE GAY EYES."
       },
       winQuote: 'THE BANK IS CLOSED! BETTER LUCK NEXT CHRISTMAS!',
@@ -377,7 +377,7 @@ window.XG_CONFIG = {
         jeff: '"CHECK OUT MY BELT, MOM! OH... AND MY TRUCK\'S BROKEN!"',
         jeremy: '"CHECK OUT MY BELT, MOM! OH... AND MY TRUCK\'S BROKEN!"',
         kevin: '"CHECK OUT MY BELT, MOM! HIT A POTHOLE - MY TRUCK\'S BROKEN!"',
-        eric: '"CHECK OUT MY BELT, MOM! NEED YOU TO BABYSIT 4 KIDS & 2 DOGS!"'
+        eric: '"CHECK OUT MY BELT, MOM! NEED YOU TO BABYSIT THE KIDS !"'
       },
       judyLines: {
         jeff: '"NOT ANOTHER BROKEN TRUCK ON CHRISTMAS EVE! PUT ON THE GLOVES!"',
