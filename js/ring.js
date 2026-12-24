@@ -158,7 +158,9 @@
   };
 
   // Twinkling garland, camera flashes, live cheering family spectators, and foreground ring ropes/floor.
-  XG.drawRingLive = function (c, frame, flashes, cheer) {
+  // behindRopes (optional): draws crowd gags (cheering signs, Dad's cupcake) after the family
+  // spectators but before the ring ropes/floor, so the ropes pass in front of them.
+  XG.drawRingLive = function (c, frame, flashes, cheer, behindRopes) {
     for (let x = 0; x < 256; x += 3) {
       const y = 36 + Math.round(Math.sin(x * 0.06) * 3) + ((x / 3) % 2 ? 1 : 0);
       XG.rect(c, x, y, 3, 1, '#0b3a14');
@@ -185,12 +187,14 @@
       c.imageSmoothingEnabled = prev;
     }
 
+    if (behindRopes) behindRopes(c);
     if (XG.ringFrontCanvas) c.drawImage(XG.ringFrontCanvas, 0, 0);
   };
   // ---------------------------------------------------------------------------------------------
   // Ringside crowd gags (see crowdGags in js/config.js and the gag logic in js/fight.js).
-  // Both are drawn by fight.js AFTER the fighters, so signs and the cupcake stay crisp and
-  // are never hidden behind the opponent, the ropes, or Santa.
+  // fight.js draws both through drawRingLive's behindRopes hook, after the family spectators
+  // but BEFORE the ring ropes, so the top rope passes in front of Dad's cupcake and the
+  // sign posts (they belong to the crowd, not the ring).
 
   // Retro cardboard cheering sign held up over a spectator, e.g. "GO ERIC!".
   // sign: { text, seat (index into FAMILY_SEATS), color, t, dur }
@@ -209,11 +213,12 @@
     const y = 45 + Math.round((1 - Math.max(0, rise)) * 12);
     const sway = ((Math.floor(frame / 20) + sign.seat) % 4 === 1) ? 1 : 0;   // tiny handheld wobble
 
-    // stick down to the spectator's hands
-    // keep the stick under the sign even when the sign is tucked toward the screen edge
+    // sign post runs all the way down to the bottom of the spectator's row, so it never looks
+    // like it's floating (front-row posts disappear behind the top rope on the way down)
+    // keep the post under the sign even when the sign is tucked toward the screen edge
     const sx = Math.max(x + 3, Math.min(x + w - 4, Math.round(pos.cx)));
-    XG.rect(c, sx - 1, y + h - 1, 3, Math.max(0, pos.top + 12 - (y + h)), '#3a2412');
-    XG.rect(c, sx, y + h - 1, 1, Math.max(0, pos.top + 12 - (y + h)), '#8a5a30');
+    XG.rect(c, sx - 1, y + h - 1, 3, Math.max(0, pos.bottom - (y + h - 1)), '#3a2412');
+    XG.rect(c, sx, y + h - 1, 1, Math.max(0, pos.bottom - (y + h - 1)), '#8a5a30');
 
     const yy = y + sway;
     XG.rect(c, x, yy, w, h, '#2a1a0c');                 // dark outline
@@ -271,9 +276,9 @@
   XG.drawDadCupcake = function (c, cup, frame, cheer) {
     const dad = XG.familyDadPos(frame, cheer);
     const CW = 13, CH = 16;
-    // Held up in front of Dad, centred on him, sitting over the top rope so it reads clearly.
+    // Held up in front of Dad, centred on him; drawn behind the top rope, which crosses the wrapper.
     const x = Math.round(dad.cx - CW / 2);
-    const y = Math.round(dad.top + 9);
+    const y = Math.round(dad.top + 7);
     const rows = cup.state === 'frosted' ? CUPCAKE_FROSTED : CUPCAKE_BARE;
     // little pop when it first appears
     XG.sprite(c, rows, CUPCAKE_PAL, x, y, 1);

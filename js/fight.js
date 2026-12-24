@@ -650,7 +650,8 @@
       ctx.save();
       if (this.shake > 0) ctx.translate(this.frame % 2 ? Math.min(3, this.shake) : -Math.min(3, this.shake), 0);
       ctx.drawImage(XG.ringCanvas, 0, 0);
-      XG.drawRingLive(ctx, this.frame, this.flashes, this.crowdCheer);
+      // crowd gags go in behind the ring ropes (see drawRingLive in js/ring.js)
+      XG.drawRingLive(ctx, this.frame, this.flashes, this.crowdCheer, (c) => this.drawCrowdGags(c));
 
       this.layerO.c.clearRect(0, 0, XG.W, XG.H);
       O.draw(this.layerO.c);
@@ -666,7 +667,6 @@
       this.drawSpecialFx(ctx);
       this.drawFx(ctx);
       this.drawBills(ctx);
-      this.drawCrowdGags(ctx);
       ctx.restore();
 
       this.drawHud(ctx);
