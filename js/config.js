@@ -22,6 +22,27 @@ window.XG_CONFIG = {
     decisionKnockdownPoints: 25 // decision score: each knockdown counts this many landed punches (a punch = 1)
   },
 
+  /* ---------- Ringside crowd gags ----------
+     Fun extras in the family crowd. Timings are in real seconds (60 frames = 1 second).
+     Set enabled: false to turn a gag off. */
+  crowdGags: {
+    signs: {
+      enabled: true,
+      durationSeconds: 10,        // how long one cheering sign stays up
+      firstDelaySeconds: [2, 6],  // first sign of a round pops up this many seconds after the bell (min, max)
+      pauseSeconds: [4, 9],       // gap between one sign going down and the next going up (min, max)
+      format: 'GO {NAME}!',       // {NAME} becomes the player or the opponent in the current match
+      colors: ['#d62828', '#1f4fd6', '#1f8a3a', '#7a2fb0']  // marker colors used for the sign lettering
+    },
+    dadCupcake: {
+      enabled: true,
+      chance: 0.5,                // chance per round that Dad brings out his frosted cupcake (0.5 = 50%)
+      startSeconds: [3, 28],      // if it happens, the cupcake appears at a random time in this window (seconds into the round)
+      frostingSeconds: 10,        // frosting stays on this long, then disappears; the bare cupcake stays until the round ends
+      poofSeconds: 0.3            // little sparkle when the frosting vanishes
+    }
+  },
+
   /* ---------- Balance (stamina, damage, pacing) ----------
      Punch-Out style tuning. Change a number, save, reload.
      HP shares are fractions of max HP (0.6 = 60%). Damage numbers are HP points
