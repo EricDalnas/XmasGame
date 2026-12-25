@@ -197,6 +197,9 @@ window.XG_CONFIG = {
      betweenWinning / betweenLosing / betweenTied:
                   said on the between-round cut screen, depending on whether this fighter is
                   ahead, behind, or the fight is even so far.
+                  Each can be one line, or a list of lines. The first item in a list is the
+                  original line; the rest are alternates so a fighter does not repeat a saying
+                  in a match. Keep alternates in the same situation as the first item.
      betweenUntouched: said instead of betweenWinning when he is winning and barely got hit.
      height / weight / age: shown on the Tale of the Tape card. Leave '' to hide that row.
      winQuote:     said on the result screen when he beats you.
@@ -209,10 +212,26 @@ window.XG_CONFIG = {
       hometown: 'WEST GREENWICH, RI', height: "5'9\"", weight: '195 LBS', age: '49', record: '24-3',
       introQuote: 'I KEEP IT SIMPLE: DODGE, PUNCH, REPEAT.',
       winQuote: 'STILL GOT IT. MERRY CHRISTMAS LOSER!',
-      betweenWinning: 'I\'M GOING EASY, BABY BROTHER.',
-      betweenLosing: 'THE ADVIL IS KICKING IN. NOW YOU\'RE DEAD. ',
-      betweenTied: 'IF MY KNEE WAS GOOD THIS WOULD BE OVER',
-      betweenUntouched: 'HAVEN\'T EVEN WARMED UP YET.',
+      betweenWinning: [
+        'I\'M GOING EASY, BABY BROTHER.',
+        'OLDEST BROTHER RULES. I MAKE THEM.',
+        'SAVE THE SPEECH. I\'M STILL AHEAD.'
+      ],
+      betweenLosing: [
+        'THE ADVIL IS KICKING IN. NOW YOU\'RE DEAD. ',
+        'JUST A LITTLE SORE. NOW I GET SERIOUS.',
+        'ENJOY THE LEAD. IT WILL NOT LAST.'
+      ],
+      betweenTied: [
+        'IF MY KNEE WAS GOOD THIS WOULD BE OVER',
+        'A TIE? WE WILL FIX THAT NEXT ROUND.',
+        'EVEN FOR NOW. NOT FOR LONG.'
+      ],
+      betweenUntouched: [
+        'HAVEN\'T EVEN WARMED UP YET.',
+        'DID YOU EVEN LAND ONE? I DID NOT NOTICE.',
+        'NOT A SCRATCH ON ME. YOU ARE IN TROUBLE.'
+      ],
       loseQuote: 'IT TOOK YOU LONG ENOUGH',
       specialName: 'KING\'S HAYMAKER',
       specialCallout: 'KING\'S HAYMAKER!'
@@ -222,10 +241,26 @@ window.XG_CONFIG = {
       hometown: 'COVENTRY, RI', height: "5'8\"", weight: '155 LBS', age: '40', record: '21-5',
       introQuote: 'DO YOU REALLY THINK YOU HAVE A SHOT?',
       winQuote: 'I WIN. AGAIN.',
-      betweenWinning: 'I WIN AT EVERYTHING!',
-      betweenLosing: 'THIS IS RIGGED!',
-      betweenTied: 'YOU WANNA PUT 20 BUCKS ON THIS?',
-      betweenUntouched: 'MAYBE I CAN GET A SPONSORSHIP!',
+      betweenWinning: [
+        'I WIN AT EVERYTHING!',
+        'TOLD YOU. I WIN AT THIS TOO.',
+        'ANOTHER ROUND, ANOTHER W.'
+      ],
+      betweenLosing: [
+        'THIS IS RIGGED!',
+        'WHOEVER SCORED THIS IS CHEATING.',
+        'THE REFS ARE ON YOUR PAYROLL.'
+      ],
+      betweenTied: [
+        'YOU WANNA PUT 20 BUCKS ON THIS?',
+        'CALL IT EVEN. I WANT A REMATCH BET.',
+        'NOBODY IS CASHING OUT YET.'
+      ],
+      betweenUntouched: [
+        'MAYBE I CAN GET A SPONSORSHIP!',
+        'FLAWLESS ROUND. SOMEBODY CALL A SPONSOR.',
+        'STILL UNMARKED. STILL CAMERA READY.'
+      ],
       loseQuote: 'OW. I SHOULD\'VE STUCK TO SKATING',
       specialName: 'MINTY FLURRY',
       specialCallout: 'MINTY FLURRY!'
@@ -235,10 +270,26 @@ window.XG_CONFIG = {
       hometown: 'WEST WARWICK, RI', height: "5'8\"", weight: '225 LBS', age: '42', record: '27-2',
       introQuote: 'YOU CANNOT SEE MY EYES. YOU CANNOT READ MY MOVES.',
       winQuote: 'DING DING. THAT IS THE SOUND OF YOU LOSING.',
-      betweenWinning: 'YOU CANNOT READ MY MOVES. CLEARLY.',
-      betweenLosing: 'I NEED AN MRI!.',
-      betweenTied: 'DEAD EVEN. THE WALL DOES NOT MOVE.',
-      betweenUntouched: 'NOT A MARK ON ME. THE WALL STANDS.',
+      betweenWinning: [
+        'YOU CANNOT READ MY MOVES. CLEARLY.',
+        'THE WALL DOES NOT CRACK. YOU DO.',
+        'STILL AHEAD. STILL UNREADABLE.'
+      ],
+      betweenLosing: [
+        'I NEED AN MRI!.',
+        'SOMEBODY CALL A MEDIC. FOR ME.',
+        'I AM FINE. THE WALL IS FINE. OW.'
+      ],
+      betweenTied: [
+        'DEAD EVEN. THE WALL DOES NOT MOVE.',
+        'STALEMATE. THE WALL DOES NOT BLINK.',
+        'EVEN SCORE. EVEN TEMPER. FOR NOW.'
+      ],
+      betweenUntouched: [
+        'NOT A MARK ON ME. THE WALL STANDS.',
+        'STILL STANDING. STILL UNMARKED.',
+        'YOU MISSED A LOT. THE WALL NOTICED.'
+      ],
       loseQuote: 'I\'M GOING OUT ON DISABILITY',
       specialName: 'WALL CRUSHER',
       specialCallout: 'WALL CRUSHER!'
@@ -248,10 +299,26 @@ window.XG_CONFIG = {
       hometown: 'BURRILLVILLE, RI', height: "5'6\"", weight: '165 LBS', age: '45', record: '19-6',
       introQuote: 'I SMILE BECAUSE I KNOW HOW THIS ENDS. HEH.',
       winQuote: 'SMILE! YOU JUST GOT KNOCKED OUT!',
-      betweenWinning: 'STILL SMILING! ARE YOU?',
-      betweenLosing: 'OW, CAN I PUT YOU ON HOLD?',
-      betweenTied: "IS THERE A DOCTOR HERE?",
-      betweenUntouched: 'STILL SMILING, NOT A HAIR OUT OF PLACE!',
+      betweenWinning: [
+        'STILL SMILING! ARE YOU?',
+        'KEEP SMILING. I AM JUST GETTING STARTED.',
+        'COACH IS AHEAD. COACH IS STILL SMILING.'
+      ],
+      betweenLosing: [
+        'OW, CAN I PUT YOU ON HOLD?',
+        'HOLD THAT THOUGHT. I NEED AN ICE PACK.',
+        'OW. SOMEBODY GET ME A TIMEOUT.'
+      ],
+      betweenTied: [
+        "IS THERE A DOCTOR HERE?",
+        'IS IT EVEN? SOMEBODY CHECK THE SCOREBOARD.',
+        'DEADLOCKED. I COULD USE A WATER BREAK.'
+      ],
+      betweenUntouched: [
+        'STILL SMILING, NOT A HAIR OUT OF PLACE!',
+        'STILL SMILING. STILL UNTOUCHED. STILL COACH.',
+        'NOT A HAIR OUT OF PLACE. CHECK AGAIN.'
+      ],
       loseQuote: 'DR.GRANDE WAS RIGHT, I\'M TOO OLD FOR THIS',
       specialName: 'TRICK PLAY',
       specialCallout: 'TRICK PLAY!'
@@ -267,10 +334,26 @@ window.XG_CONFIG = {
         kevin: "DON'T LOOK AT ME WITH THOSE GAY EYES."
       },
       winQuote: 'THE BANK IS CLOSED! BETTER LUCK NEXT CHRISTMAS!',
-      betweenWinning: 'COME CLEAN MY HOUSE',
-      betweenLosing: 'HEY! WATCH THE CASH! THAT WAS FOR ...!',
-      betweenTied: 'I\'LL NEVER FINANCIALLY RECOVER FROM THIS!',
-      betweenUntouched: 'ZERO WITHDRAWALS. MY VAULT IS AIRTIGHT!',
+      betweenWinning: [
+        'COME CLEAN MY HOUSE',
+        'THE HOUSE ALWAYS WINS. REMEMBER THAT.',
+        'MOM KNOWS BEST. AND MOM IS AHEAD.'
+      ],
+      betweenLosing: [
+        'HEY! WATCH THE CASH! THAT WAS FOR ...!',
+        'WHO SAID YOU COULD HIT THE BANK?',
+        'THAT HURT MY SAVINGS. AND MY PRIDE.'
+      ],
+      betweenTied: [
+        'I\'LL NEVER FINANCIALLY RECOVER FROM THIS!',
+        'EVEN MONEY. NOBODY IS CASHING OUT.',
+        'A DRAW? THE BANK DOES NOT DO DRAWS.'
+      ],
+      betweenUntouched: [
+        'ZERO WITHDRAWALS. MY VAULT IS AIRTIGHT!',
+        'NOT ONE WITHDRAWAL. NOT ONE BRUISE.',
+        'MY BOOKS ARE CLEAN. SO IS MY RECORD.'
+      ],
       loseQuote: 'FINE, TAKE THE CASH! MERRY CHRISTMAS!',
       specialName: 'OVERTIME TOWER POWER',
       specialCallout: 'OVERTIME TOWER POWER!'
