@@ -222,28 +222,11 @@
     }
     return {
       size: pool.length,
-      has: (item) => pool.includes(item),
-      // Take the given item out of the bag if it is still unused, otherwise null.
-      take(item) {
-        const i = bag.indexOf(item);
-        if (i < 0) return null;
-        bag.splice(i, 1);
-        last = item;
-        return item;
-      },
       next() {
         if (!pool.length) return '';
         if (!bag.length) reshuffle();
         last = bag.pop();
         return last;
-      },
-      // Prefer a fitting item while it is still unused; otherwise take any unused item.
-      nextPreferring(item) {
-        if (!bag.length && pool.length) reshuffle();
-        // never hand back the last pick straight away while another unused item is left
-        if (item === last && bag.some((b) => b !== last)) return this.next();
-        const taken = this.take(item);
-        return taken !== null ? taken : this.next();
       }
     };
   }
@@ -1008,21 +991,44 @@
       return this.sayingPicker('signs', texts).next();
     }
 
-    // untouched = no knockdowns and less than untouchedMax damage taken (share of max HP).
-    betweenLine(ch, state, untouched) {
-      const line = (key, fallbackKey) => XG.cfg('fighters.' + ch.id + '.' + key, XG.cfg('betweenRounds.defaults.' + fallbackKey, ''));
-      const winning = line('betweenWinning', 'winning');
-      let preferred = state === 'winning' ? winning : state === 'losing' ? line('betweenLosing', 'losing') : line('betweenTied', 'tied');
-      if (state === 'winning' && untouched) preferred = line('betweenUntouched', 'untouched');
+    // A between-round config value can be one line or a list of alternate lines.
+    // Returns the list of non-empty texts, or [] if the value is missing.
+    betweenTexts(value) {
+      if (Array.isArray(value)) {
+        return value.filter((v) => v != null && String(v).trim() !== '').map((v) => String(v));
+      }
+      if (value == null || String(value).trim() === '') return [];
+      return [String(value)];
+    }
 
-      // Don't repeat a fighter's line within a match: keep the fitting line while it is unused,
-      // otherwise use another of his unused between-round lines (a plain "winning" brag may
-      // stand in for the untouched one). Once all are used, lines come round again.
-      const picker = this.sayingPicker('between.' + ch.id, [
-        line('betweenUntouched', 'untouched'), winning, line('betweenTied', 'tied'), line('betweenLosing', 'losing')
-      ]);
-      if (picker.has(preferred)) return picker.nextPreferring(preferred);
-      if (preferred !== winning && picker.has(winning)) return picker.nextPreferring(winning);
+    // untouched = no knockdowns and less than untouchedMax damage taken (share of max HP).
+    // Each fighter draws from a per-match no-repeat bag scoped to (fighter, situation),
+    // so a line never repeats within that situation until every alternate has been used,
+    // and a winning fighter never says a losing or tied line (and vice versa).
+    // If the untouched pool is somehow empty, fall back to the winning pool only.
+    betweenLine(ch, state, untouched) {
+      let situation = state === 'losing' ? 'losing' : state === 'tied' ? 'tied' : 'winning';
+      if (state === 'winning' && untouched) situation = 'untouched';
+
+      const keyOf = {
+        winning: 'betweenWinning',
+        losing: 'betweenLosing',
+        tied: 'betweenTied',
+        untouched: 'betweenUntouched'
+      };
+      const defaultOf = { winning: 'winning', losing: 'losing', tied: 'tied', untouched: 'untouched' };
+
+      let pool = this.betweenTexts(XG.cfg('fighters.' + ch.id + '.' + keyOf[situation], null));
+      // missing untouched lines may use this fighter's winning lines, never a losing or tied line
+      if (situation === 'untouched' && !pool.length) {
+        pool = this.betweenTexts(XG.cfg('fighters.' + ch.id + '.betweenWinning', null));
+        if (!pool.length) pool = this.betweenTexts(XG.cfg('betweenRounds.defaults.winning', ''));
+        situation = 'winning';
+      } else if (!pool.length) {
+        pool = this.betweenTexts(XG.cfg('betweenRounds.defaults.' + defaultOf[situation], ''));
+      }
+
+      const picker = this.sayingPicker('between.' + ch.id + '.' + situation, pool);
       return picker.next();
     }
 
