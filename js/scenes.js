@@ -377,7 +377,7 @@
       XG.text(c, '<', d.x + 6, d.y + 4, dOn ? '#ffd23f' : '#8a8aa0');
       XG.text(c, '>', d.x + d.w - 11, d.y + 4, dOn ? '#ffd23f' : '#8a8aa0');
       XG.text(c, 'LEVEL: ' + XG.diffLabel(), d.x + d.w / 2, d.y + 4, dCol, { align: 'center', outline: '#000' });
-      XG.text(c, XG.cfg('title.tagline', 'NO CONTINUES!'), 252, 6, '#ff5050', { align: 'right', outline: '#000' });
+      XG.text(c, XG.cfg('title.tagline', 'UNLIMITED CONTINUES!'), 252, 6, '#ff5050', { align: 'right', outline: '#000' });
       if (!XG.isTouch) XG.text(c, 'M: MUTE', 4, 6, '#8a8aa0');
 
       this.titleButtons().forEach((b, i) => {

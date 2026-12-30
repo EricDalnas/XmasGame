@@ -119,7 +119,7 @@ window.XG_CONFIG = {
     line1: 'XMAS',
     line2: 'KNOCKOUT!!',
     subtitle: 'CHRISTMAS FIGHT NIGHT',
-    tagline: 'NO CONTINUES!',
+    tagline: 'UNLIMITED CONTINUES!',
     prompt: 'PRESS ENTER',
     touchPrompt: 'TAP TO START',
     circuit: 'PLAY CIRCUIT',     // title menu, option 1: the 4-fight circuit (selected first)
